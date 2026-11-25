@@ -13,6 +13,7 @@
 #define NMEA_CPP
 
 #include "nmea.h"
+#include "gps_exchange.h"
 
 using namespace std;
 
@@ -563,6 +564,9 @@ bool NMEA::process(CONSOLE_COMMUNICATION &cons, COMPORT &Com_Port, unsigned long
           }
 
           CURRENT_POSITION.SATILITE_COUNT = NUMBER_OF_SATILITES;
+
+          // One GGA for each fix, so one write for each block of sentences.
+          gps_exchange_write(CURRENT_POSITION);
         }
 
         // Update Date and Time

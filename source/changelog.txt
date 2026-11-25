@@ -1,3 +1,15 @@
+2.394_261125
+  - The GPS position is now also written to a small json file
+      in a RAM folder, /dev/shm/exchange/gps.json, for other 
+      programs to read (vtweather).  It is written once for 
+      each $GNGGA received, so about once a second.
+  - New header only file gps_exchange.h.  One call added to
+      NMEA::process in nmea.cpp.  A failed write is ignored.
+      Nothing is written to the SD card.
+  - The file is written to a temporary file and renamed, so 
+      a reader never sees half a file.
+      If it works, look at: cat /dev/shm/exchange/gps.json
+
 2.393_260420
   - Small changes made to class WS2812Spi.
   - Removed instructions on installing wiringp and 
