@@ -1,3 +1,16 @@
+2.395_261126
+  - Map track detail fix.  MAX_TRACK_RESOLUTION_RESIZE_FACTOR
+      went up by 10% each second the displayed track was over
+      4900 points, but never came back down, so after a busy
+      screen the track stayed coarse until restart.
+  - It now also goes down by 10% each second the displayed
+      track is under 1600 points, and never below 1.0.  Between
+      1600 and 4900 it is left alone, so it does not flip up
+      and down.  Only MAP::update in map.cpp changed, plus the
+      comment in map.h.
+  - Tested only by simulation outside the repo, not yet on the
+      Pi.  Watch the RESZE FCTR line on the map debug text.
+
 2.394_261125
   - The GPS position is now also written to a small json file
       in a RAM folder, /dev/shm/exchange/gps.json, for other 

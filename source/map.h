@@ -112,7 +112,9 @@ class MAP
 
   // This is a temporary solution for a problem that occures when 
   //  the track size displayed is more that 5000 points.
-  // The program will not recover this value untill restarted.
+  // The value goes up 10% each second the displayed track is over 4900
+  //  points, and back down 10% each second it is under 1600.  Never
+  //  below 1.0.  See MAP::update in map.cpp.
   double MAX_TRACK_RESOLUTION_RESIZE_FACTOR = 1.0;
 
   string INFORMATION = "";

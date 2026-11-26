@@ -974,6 +974,18 @@ void MAP::update( CONSOLE_COMMUNICATION &cons, NMEA &GPS_System, unsigned long t
         // Increase the perceived map resolution by 10%
         MAX_TRACK_RESOLUTION_RESIZE_FACTOR = MAX_TRACK_RESOLUTION_RESIZE_FACTOR * 1.1;
       }
+      // Step back down, never below 1.0.  Point resolutions are stepped
+      //  levels, up to 3x apart, so wait until the count is under a third
+      //  of the limit, or the track could jump back over 4900 and bounce.
+      else if (DISPLAYED_TRACK.TRACK_POINTS_DETAILED.size() < 1600)
+      {
+        MAX_TRACK_RESOLUTION_RESIZE_FACTOR = MAX_TRACK_RESOLUTION_RESIZE_FACTOR / 1.1;
+
+        if (MAX_TRACK_RESOLUTION_RESIZE_FACTOR < 1.0)
+        {
+          MAX_TRACK_RESOLUTION_RESIZE_FACTOR = 1.0;
+        }
+      }
     }
   }
 
