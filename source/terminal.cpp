@@ -523,6 +523,7 @@ bool TERMINAL::process_csi_erase_and_edit(char final_char, const std::vector<int
       } 
       else if (p == 2 || p == 3) { // Entire Screen
         for (int r = 0; r < ROWS; ++r) clear_row_range_full_line(r);
+        PLOT.clear();   // The ReGIS drawing goes too.
       }
       break;
     }
@@ -707,10 +708,14 @@ void TERMINAL::reset()
   ID_RESPONSE = "\033[?1;2c";
 
   // 4. Clear the screen buffer
-  for (int i = 0; i < ROWS; ++i) 
+  for (int i = 0; i < ROWS; ++i)
   {
       std::fill(SCREEN[i], SCREEN[i] + COLS, DEFAULT_CELL);
   }
+
+  // 4b. Forget any ReGIS drawing and any device control string in progress
+  PLOT.reset();
+  dcs_abandon();
 
   // 5. Initialize Tab Stops: Set a stop every 8th column starting at column 8
   for (int j = 0; j < COLS; j++)
@@ -1206,35 +1211,172 @@ void TERMINAL::write_to_screen(char32_t Character)
   }
 }
 
-void TERMINAL::process_output_2(std::string& raw_text) 
+// ---------------------------------------------------------------------
+// Device Control Strings: ESC P, parameters, a final byte, data, and ESC and a backslash to end.
+// ---------------------------------------------------------------------
+
+void TERMINAL::dcs_abandon()
+{
+  DCS_STATE = DcsState::NONE;
+  DCS_ESC_PENDING = false;
+  DCS_KEEP = false;
+  DCS_TOO_LONG = false;
+  DCS_PARAMS.clear();
+  DCS_DATA.clear();
+  if (DCS_DATA.capacity() > (1u << 20))
+  {
+    std::string().swap(DCS_DATA);   // A big string does not stay allocated.
+  }
+}
+
+void TERMINAL::dcs_finish()
+{
+  if (DCS_KEEP && DCS_TOO_LONG == false)
+  {
+    // The first number of ESC P Mode p says how the string starts.
+    int mode = 0;
+    for (size_t pos = 0; pos < DCS_PARAMS.size() && DCS_PARAMS[pos] >= '0' && DCS_PARAMS[pos] <= '9'; pos++)
+    {
+      mode = std::min(1000, mode * 10 + (DCS_PARAMS[pos] - '0'));
+    }
+    PLOT.decode(DCS_DATA, mode);
+  }
+  dcs_abandon();
+}
+
+void TERMINAL::dcs_byte(uint8_t Byte)
+{
+  // CAN and SUB cancel the string.
+  if (Byte == 0x18 || Byte == 0x1A)
+  {
+    dcs_abandon();
+    return;
+  }
+
+  // process_output_2 only sends a byte after an ESC when it is the \ that ends the string.
+  if (DCS_ESC_PENDING)
+  {
+    dcs_finish();
+    return;
+  }
+
+  if (Byte == 0x1B)
+  {
+    DCS_ESC_PENDING = true;
+    return;
+  }
+
+  if (DCS_STATE == DcsState::HEADER)
+  {
+    if (Byte >= 0x20 && Byte <= 0x3F)
+    {
+      // Parameters and intermediate bytes.
+      if (DCS_PARAMS.size() < 64)
+      {
+        DCS_PARAMS += (char)Byte;
+      }
+      else
+      {
+        DCS_PARAMS = "!";   // Far too long: not one we know.
+      }
+    }
+    else if (Byte >= 0x40 && Byte <= 0x7E)
+    {
+      // The final byte.  ReGIS is ESC P, digits and semicolons, p.  Any other string
+      //  (Sixel, tmux, status requests) is taken in and thrown away.
+      bool plain = true;
+      for (char c : DCS_PARAMS)
+      {
+        if (!((c >= '0' && c <= '9') || c == ';'))
+        {
+          plain = false;
+        }
+      }
+      DCS_KEEP = (Byte == 'p' && plain);
+      DCS_STATE = DcsState::DATA;
+    }
+    // Anything else (control characters, DEL, bytes of 0x80 and up) is ignored.
+    return;
+  }
+
+  // The data.
+  if (DCS_KEEP && DCS_TOO_LONG == false)
+  {
+    if (DCS_DATA.size() < DCS_MAX_BYTES)
+    {
+      DCS_DATA += (char)Byte;
+    }
+    else
+    {
+      DCS_TOO_LONG = true;
+    }
+  }
+}
+
+void TERMINAL::process_output_2(std::string& raw_text)
 {
   // Append incoming data to our fragment buffer
   PROCESS_OUTPUT_2_BUFFER += raw_text;
   raw_text.clear();
 
+  // A string that stopped for a long time was left unfinished (the program that was
+  //  sending it is gone).  Give up on it, so the shell is not left swallowed.
+  const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+  if (DCS_STATE != DcsState::NONE && now - DCS_LAST_DATA > std::chrono::seconds(3))
+  {
+    dcs_abandon();
+  }
+  DCS_LAST_DATA = now;
+
   size_t i = 0;
   bool stop_processing = false;
 
-  while (i < PROCESS_OUTPUT_2_BUFFER.size() && !stop_processing) 
+  while (i < PROCESS_OUTPUT_2_BUFFER.size() && !stop_processing)
   {
     uint8_t input_byte = (uint8_t)PROCESS_OUTPUT_2_BUFFER[i];
 
-    // 1. Handle Escape Sequences
-    if (input_byte == 0x1B) 
+    // 0. Inside a device control string: all of it is taken in, up to its end.
+    if (DCS_STATE != DcsState::NONE)
     {
-      int end_pos = 0;
-      // Attempt to parse the sequence starting at i
-      if (escape_characters(PROCESS_OUTPUT_2_BUFFER.substr(i), end_pos)) 
+      if (DCS_ESC_PENDING && input_byte != '\\')
       {
-        // Sequence is complete
-        i += end_pos + 1;
-      } 
-      else 
-      {
-        // Sequence is incomplete (waiting for more data)
-        stop_processing = true; 
+        // The ESC was not the start of the end of the string.  The string is
+        //  abandoned, and the ESC starts a new sequence with this byte.
+        dcs_abandon();
+        PROCESS_OUTPUT_2_BUFFER.insert(i, 1, (char)ESC);
       }
-    } 
+      else
+      {
+        dcs_byte(input_byte);
+        i++;
+      }
+    }
+    // 1. Handle Escape Sequences
+    else if (input_byte == 0x1B)
+    {
+      if (i + 1 < PROCESS_OUTPUT_2_BUFFER.size() && PROCESS_OUTPUT_2_BUFFER[i + 1] == 'P')
+      {
+        // ESC P: a device control string starts.
+        dcs_abandon();
+        DCS_STATE = DcsState::HEADER;
+        i += 2;
+      }
+      else
+      {
+        int end_pos = 0;
+        // Attempt to parse the sequence starting at i
+        if (escape_characters(PROCESS_OUTPUT_2_BUFFER.substr(i), end_pos))
+        {
+          // Sequence is complete
+          i += end_pos + 1;
+        }
+        else
+        {
+          // Sequence is incomplete (waiting for more data)
+          stop_processing = true;
+        }
+      }
+    }
     // 2. Handle Control Characters (C0 range 0x00-0x1F AND 0x7F DEL)
     // Note: Standards dictate C0 codes should execute even if they occur inside 
     // an escape sequence. If escape_characters() above jumps over them, 

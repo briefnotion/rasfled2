@@ -1,3 +1,28 @@
+2.396_261129
+  - Console terminal, step 1 of ReGIS vector graphics.  The
+      terminal now takes in device control strings (ESC P ...
+      ESC \) instead of printing them as text.  Sixel, status
+      requests and anything else are thrown away.  ReGIS
+      (ESC P p ...) is read into a list of shapes.  Nothing is
+      drawn on the screen yet, and the terminal does not tell
+      programs it can do ReGIS yet.
+  - New header only file regis_plot.h: the ReGIS reader from
+      vtscreen, with the pixel drawing replaced by shapes (lines,
+      circles and arcs as lines, filled areas).  A shape drawn
+      in erase mode takes away the same shape drawn before.
+      Colors are ignored.  Limits: 50000 shapes, 400000 points,
+      8 MiB for one string.
+  - terminal.h / terminal.cpp: new PLOT member (the shapes) and
+      the string handling in process_output_2.  A string that
+      stops for 3 seconds is given up on, an ESC that does not
+      end it ends it, CAN and SUB cancel it.  The shapes are
+      cleared by ESC [ 2 J and 3 J (clear), ESC c and S(E).
+  - Tested only here, not on the Pi: 65 checks against terminal.cpp,
+      28 more with a real bash on a pty, and a comparison with the
+      vtscreen pixel reader.  To see it did no harm, use the
+      console as usual.  Typing this should print nothing:
+      printf '\eP0pP[10,10]V[100,100]\e\\'
+
 2.395_261126
   - Map track detail fix.  MAX_TRACK_RESOLUTION_RESIZE_FACTOR
       went up by 10% each second the displayed track was over

@@ -25,6 +25,9 @@
 #include <regex>
 #include <signal.h>   // For SIGKILL and other signal constants
 #include <sys/wait.h> // For waitpid
+#include <chrono>
+
+#include "regis_plot.h"
 
 using namespace std;
 
@@ -236,6 +239,24 @@ private:
     std::string PROCESS_OUTPUT_2_BUFFER = ""; // Fragment buffer for ESC sequences
     void process_output_2(std::string& raw_text); // v2 Entry point
 
+    /** --- Device Control Strings (ESC P ... ESC \) --- */
+    // ReGIS vector graphics (ESC P p ... ESC \) arrives this way.  Every string is taken
+    //  in here, whatever it is, so that none of its bytes are written to the screen as text.
+    //  Only ReGIS is kept and read; the rest is thrown away.
+    enum class DcsState { NONE, HEADER, DATA };
+    DcsState DCS_STATE = DcsState::NONE;
+    bool DCS_ESC_PENDING = false;       // The last byte was an ESC: a \ next ends the string.
+    bool DCS_KEEP = false;              // The string is ReGIS (ESC P digits p) and its data is kept.
+    bool DCS_TOO_LONG = false;          // The data was longer than allowed: it is not read.
+    std::string DCS_PARAMS;             // The bytes between ESC P and the final byte.
+    std::string DCS_DATA;               // The data of the string, when it is kept.
+    std::chrono::steady_clock::time_point DCS_LAST_DATA;
+    static constexpr size_t DCS_MAX_BYTES = 8u << 20;   // Longest ReGIS string read: 8 MiB.
+
+    void dcs_byte(uint8_t Byte);        // Take in one byte of a string.
+    void dcs_finish();                  // The string ended properly: read it.
+    void dcs_abandon();                 // Forget the string and go back to normal text.
+
 public:
     static const int ROWS = 26;
     static const int COLS = 87;
@@ -276,6 +297,8 @@ public:
     std::string ID_RESPONSE;            // Terminal ID string to send back to shell
 
     std::mutex BUF_MUTEX;               // Protects screen buffers during thread access
+
+    REGIS_PLOT PLOT;                    // The ReGIS shapes drawn so far.  Protected by BUF_MUTEX too.
     bool SHELL_EXITED = false;          // Flag for thread termination
 
     TERMINAL();
