@@ -1,3 +1,22 @@
+2.398_261129
+  - Console, ReGIS graphics: text is now drawn over the
+      graphics by default, and there is a button to change it.
+      Tap the console to show the tab buttons; the third button
+      ("Text on top" / "Gfx on top") flips between the text
+      over the graphics and the graphics (an opaque black
+      screen with the lines) over the text.  Start-up is text on
+      top: set by GRAPHICS_ON_TOP in widgets_terminal.h.
+  - In the console, run vtweather with --no-color.  The console
+      has one color, so in colour vtweather's water (cells with a
+      background color) shows as solid white blocks.  With
+      --no-color the cards, names and status line are readable
+      over the white map lines and the water is dots, as in
+      vtweather's own monochrome screenshot.
+  - Only widgets_terminal.cpp and widgets_terminal.h changed.
+      Tested only here, not on the Pi: the real
+      widgets_terminal.cpp in a mock directory with a real
+      bash and the real vtweather, ImGui 1.89.9 and 1.91.9.
+
 2.397_261129
   - Console terminal, step 2 of ReGIS vector graphics: it is
       drawn now.  When a program in the console draws with

@@ -221,10 +221,36 @@ void TERMINAL_SCREEN::display_terminal(system_data &sdSysData, TERMINAL &Term)
         ImGui::PushFont(sdSysData.PANEL_CONTROL.FONT_CONSOLE);
 
         // Where the text starts on the screen, and how wide one character is.  The ReGIS
-        //  drawing below covers this area.
+        //  drawing covers this area.
         ImGui::SetCursorPos(start_position);
         const ImVec2 text_screen_position = ImGui::GetCursorScreenPos();
         const float cell_width = ImGui::CalcTextSize("M").x;
+
+        // Tell the terminal how big a cell is, so it can tell programs how big its ReGIS
+        //  screen is.
+        Term.CELL_REAL_W = cell_width;
+        Term.CELL_REAL_H = font_height;
+
+        // ReGIS vector graphics: a black screen with the shapes in white, drawn over the
+        //  text or under it.  (Draws nothing when there are no shapes.)
+        auto draw_graphics = [&]()
+        {
+          if (Term.PLOT.visible() > 0)
+          {
+            int surface_cell_w = 0;
+            int surface_cell_h = 0;
+            Term.plot_cell_size(surface_cell_w, surface_cell_h);
+
+            regis_draw(ImGui::GetWindowDrawList(), Term.PLOT, text_screen_position,
+                        ImVec2(cell_width * TERMINAL::COLS, font_height * TERMINAL::ROWS),
+                        (float)(TERMINAL::COLS * surface_cell_w), (float)(TERMINAL::ROWS * surface_cell_h));
+          }
+        };
+
+        if (GRAPHICS_ON_TOP == false)
+        {
+          draw_graphics();    // First, so that the text is drawn over it.
+        }
 
         for (int row = 0; row < TERMINAL::ROWS; row++)
         {
@@ -250,20 +276,9 @@ void TERMINAL_SCREEN::display_terminal(system_data &sdSysData, TERMINAL &Term)
 
         ImGui::PopFont();
 
-        // ReGIS vector graphics: a black screen over the text, with the shapes in white.
-        //  Tell the terminal how big a cell is, so it can tell programs how big its screen is.
-        Term.CELL_REAL_W = cell_width;
-        Term.CELL_REAL_H = font_height;
-
-        if (Term.PLOT.visible() > 0)
+        if (GRAPHICS_ON_TOP)
         {
-          int surface_cell_w = 0;
-          int surface_cell_h = 0;
-          Term.plot_cell_size(surface_cell_w, surface_cell_h);
-
-          regis_draw(ImGui::GetWindowDrawList(), Term.PLOT, text_screen_position,
-                      ImVec2(cell_width * TERMINAL::COLS, font_height * TERMINAL::ROWS),
-                      (float)(TERMINAL::COLS * surface_cell_w), (float)(TERMINAL::ROWS * surface_cell_h));
+          draw_graphics();    // After the text: it covers it.
         }
       }
     }
@@ -381,6 +396,15 @@ void TERMINAL_SCREEN::display(system_data &sdSysData)
           sdSysData.TERMINAL_THREADS.push_back(std::move(new_terminal_ptr));
           sdSysData.PANEL_CONTROL.PANELS.TERMINAL_SELECTED = sdSysData.TERMINAL_THREADS.size() - 1;
         }
+      }
+
+      // ReGIS graphics over the text, or the text over the graphics.
+      ImGui::SameLine();
+      if (BC_GRAPHICS_ORDER.button_toggle_color(sdSysData, "Gfx\non top", "Text\non top",
+                                        GRAPHICS_ON_TOP,
+                                        RAS_RED, RAS_BLUE, sdSysData.SCREEN_DEFAULTS.SIZE_BUTTON_TAB))
+      {
+        GRAPHICS_ON_TOP = !GRAPHICS_ON_TOP;
       }
     }
 

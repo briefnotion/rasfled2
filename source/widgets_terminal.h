@@ -48,6 +48,13 @@ class TERMINAL_SCREEN
   bool SHOW_BUTTONS = false;
   vector<BUTTON_TOGGLE_COLOR> BC_TERMINAL_SELECT_BUTTONS;
 
+  // When the console shows ReGIS graphics: true, the graphics are drawn over the text
+  //  (the text under them is hidden); false, the text is drawn over the graphics, so the
+  //  cards and names of a program can be read.  A button next to the tab buttons
+  //  switches it.
+  bool GRAPHICS_ON_TOP = false;
+  BUTTON_TOGGLE_COLOR BC_GRAPHICS_ORDER;
+
   void display_terminal(system_data &sdSysData, TERMINAL &Term);
 
   public:  
