@@ -13,6 +13,7 @@
 #define WIDGETS_TERMINAL_CPP
 
 #include "widgets_terminal.h"
+#include "regis_draw.h"
 
 // ---------------------------------------------------------------------------------------
 
@@ -219,6 +220,12 @@ void TERMINAL_SCREEN::display_terminal(system_data &sdSysData, TERMINAL &Term)
 
         ImGui::PushFont(sdSysData.PANEL_CONTROL.FONT_CONSOLE);
 
+        // Where the text starts on the screen, and how wide one character is.  The ReGIS
+        //  drawing below covers this area.
+        ImGui::SetCursorPos(start_position);
+        const ImVec2 text_screen_position = ImGui::GetCursorScreenPos();
+        const float cell_width = ImGui::CalcTextSize("M").x;
+
         for (int row = 0; row < TERMINAL::ROWS; row++)
         {
           Term.get_line_text(row, CURSOR_ON, line, line_reverse, line_reverse_map);
@@ -243,6 +250,21 @@ void TERMINAL_SCREEN::display_terminal(system_data &sdSysData, TERMINAL &Term)
 
         ImGui::PopFont();
 
+        // ReGIS vector graphics: a black screen over the text, with the shapes in white.
+        //  Tell the terminal how big a cell is, so it can tell programs how big its screen is.
+        Term.CELL_REAL_W = cell_width;
+        Term.CELL_REAL_H = font_height;
+
+        if (Term.PLOT.visible() > 0)
+        {
+          int surface_cell_w = 0;
+          int surface_cell_h = 0;
+          Term.plot_cell_size(surface_cell_w, surface_cell_h);
+
+          regis_draw(ImGui::GetWindowDrawList(), Term.PLOT, text_screen_position,
+                      ImVec2(cell_width * TERMINAL::COLS, font_height * TERMINAL::ROWS),
+                      (float)(TERMINAL::COLS * surface_cell_w), (float)(TERMINAL::ROWS * surface_cell_h));
+        }
       }
     }
     //ImGui::EndChild();
@@ -300,6 +322,12 @@ void TERMINAL_SCREEN::display(system_data &sdSysData)
                   ImGuiWindowFlags_NoNavInputs | ImGuiWindowFlags_NoNavFocus | sdSysData.SCREEN_DEFAULTS.flags_c);
 
   {
+    // The buttons are drawn over everything else, ReGIS graphics included: they are
+    //  submitted first, on channel 1, and the text and graphics after, on channel 0.
+    ImDrawList *terminal_draw_list = ImGui::GetWindowDrawList();
+    terminal_draw_list->ChannelsSplit(2);
+    terminal_draw_list->ChannelsSetCurrent(1);
+
     ImGui::SetCursorPos(ImVec2(0,0));
     if (SHOW_BUTTONS == false)
     {
@@ -356,10 +384,14 @@ void TERMINAL_SCREEN::display(system_data &sdSysData)
       }
     }
 
+    terminal_draw_list->ChannelsSetCurrent(0);
+
     if (sdSysData.TERMINAL_THREADS.size() > 0)
     {
       display_terminal(sdSysData, *sdSysData.TERMINAL_THREADS[sdSysData.PANEL_CONTROL.PANELS.TERMINAL_SELECTED]);
     }
+
+    terminal_draw_list->ChannelsMerge();
 
     ImGui::EndChild();
   }

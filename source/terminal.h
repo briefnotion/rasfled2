@@ -257,6 +257,13 @@ private:
     void dcs_finish();                  // The string ended properly: read it.
     void dcs_abandon();                 // Forget the string and go back to normal text.
 
+    /** --- Questions programs ask the terminal about itself --- */
+    // A program that wants to draw ReGIS asks what the terminal is, how big a cell is and
+    //  how big the window is (ESC [ c, ESC [ > c, ESC [ 14 t, 16 t, 18 t).  The answers go
+    //  back to the shell like keys typed.
+    bool process_csi_queries(const std::string &Sequence);   // True if it was one of those.
+    void reply_to_shell(const std::string &Text);
+
 public:
     static const int ROWS = 26;
     static const int COLS = 87;
@@ -299,6 +306,16 @@ public:
     std::mutex BUF_MUTEX;               // Protects screen buffers during thread access
 
     REGIS_PLOT PLOT;                    // The ReGIS shapes drawn so far.  Protected by BUF_MUTEX too.
+
+    // The size of one text cell on the screen in pixels.  The screen sets it each time it
+    //  draws the console (under BUF_MUTEX).  0 until it has.
+    float CELL_REAL_W = 0.0f;
+    float CELL_REAL_H = 0.0f;
+
+    void plot_cell_size(int &Cell_W, int &Cell_H) const;
+    // The size of one cell of the ReGIS screen programs are told about: COLS x ROWS of them
+    //  make a screen of no more than 800 x 480 pixels, in the shape of the real cells.
+    //  The screen draws the shapes over the text in the same shape.
     bool SHELL_EXITED = false;          // Flag for thread termination
 
     TERMINAL();

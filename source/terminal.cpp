@@ -572,9 +572,10 @@ bool TERMINAL::process_csi_reporting_and_mode(char final_char, const std::vector
       break;
 
     case 'c': // DA
-      if (MASTER_FD > 0) 
+      if (MASTER_FD > 0)
       {
-        std::string res = "\x1B[?1;2c"; 
+        // 1;2 is a VT100 with the advanced video option.  3 says ReGIS graphics can be drawn.
+        std::string res = "\x1B[?1;2;3c";
         write(MASTER_FD, res.c_str(), res.size());
       }
       break;
@@ -1040,8 +1041,11 @@ void TERMINAL::handle_simple_escape(uint8_t command)
   }
 }
 
-void TERMINAL::handle_bracket_escape(std::string sequence) 
+void TERMINAL::handle_bracket_escape(std::string sequence)
 {
+  // Questions about the terminal itself get answered first.
+  if (process_csi_queries(sequence)) return;
+
   char command = sequence.back();
   bool is_dec_private = (sequence.size() > 2 && sequence[2] == '?');
   std::vector<int> params = parse_csi_params(sequence);
@@ -1311,6 +1315,109 @@ void TERMINAL::dcs_byte(uint8_t Byte)
       DCS_TOO_LONG = true;
     }
   }
+}
+
+// ---------------------------------------------------------------------
+// Questions programs ask the terminal about itself
+// ---------------------------------------------------------------------
+
+void TERMINAL::reply_to_shell(const std::string &Text)
+{
+  if (MASTER_FD > 0)
+  {
+    if (write(MASTER_FD, Text.c_str(), Text.size()) < 0)
+    {
+      // The shell is gone.  Nothing to do.
+    }
+  }
+}
+
+void TERMINAL::plot_cell_size(int &Cell_W, int &Cell_H) const
+{
+  // The real cell, or a guess until the screen has drawn the console once.
+  const double real_w = CELL_REAL_W > 1.0f ? (double)CELL_REAL_W : 10.0;
+  const double real_h = CELL_REAL_H > 1.0f ? (double)CELL_REAL_H : 18.0;
+
+  // A ReGIS screen is 800 x 480 pixels unless a program says otherwise.  Programs are
+  //  told a screen of whole cells, no bigger than that, with the shape of the real cells.
+  const double scale = std::min(1.0, std::min(800.0 / (COLS * real_w), 480.0 / (ROWS * real_h)));
+  Cell_H = std::max(1, (int)std::floor(real_h * scale));
+  Cell_W = std::max(1, (int)std::lround((double)Cell_H * real_w / real_h));
+  Cell_W = std::min(Cell_W, std::max(1, 800 / COLS));
+  Cell_H = std::min(Cell_H, std::max(1, 480 / ROWS));
+}
+
+bool TERMINAL::process_csi_queries(const std::string &Sequence)
+{
+  // Sequence is ESC [ parameters final-byte.
+  if (Sequence.size() < 3)
+  {
+    return false;
+  }
+
+  const char final_char = Sequence.back();
+  std::string body = Sequence.substr(2, Sequence.size() - 3);
+
+  char marker = 0;
+  if (!body.empty() && (body[0] == '<' || body[0] == '=' || body[0] == '>' || body[0] == '?'))
+  {
+    marker = body[0];
+    body.erase(0, 1);
+  }
+
+  // The first number, 0 if there is none.
+  int first = 0;
+  for (size_t pos = 0; pos < body.size() && body[pos] >= '0' && body[pos] <= '9'; pos++)
+  {
+    first = std::min(100000, first * 10 + (body[pos] - '0'));
+  }
+
+  if (marker == '>' && final_char == 'c')
+  {
+    // Secondary device attributes.
+    reply_to_shell("\x1B[>0;0;0c");
+    return true;
+  }
+
+  if (marker == '>' && final_char == 'q')
+  {
+    // What are you called.
+    if (first == 0)
+    {
+      reply_to_shell("\x1BP>|rasfled\x1B\\");
+    }
+    return true;
+  }
+
+  if (marker == '?' && final_char == 'S')
+  {
+    // How many colours and how big a picture (Sixel).  This terminal does not do Sixel
+    //  and says nothing, so programs do not think it does.  (ReGIS needs no answer.)
+    return true;
+  }
+
+  if (marker == 0 && final_char == 't')
+  {
+    int cell_w = 0;
+    int cell_h = 0;
+    plot_cell_size(cell_w, cell_h);
+
+    if (first == 14)        // The text area in pixels: the ReGIS screen.
+    {
+      reply_to_shell("\x1B[4;" + std::to_string(ROWS * cell_h) + ";" + std::to_string(COLS * cell_w) + "t");
+    }
+    else if (first == 16)   // One cell in pixels.
+    {
+      reply_to_shell("\x1B[6;" + std::to_string(cell_h) + ";" + std::to_string(cell_w) + "t");
+    }
+    else if (first == 18)   // The text area in cells.
+    {
+      reply_to_shell("\x1B[8;" + std::to_string(ROWS) + ";" + std::to_string(COLS) + "t");
+    }
+    return true;   // The others (moving or resizing the window) are not carried out.
+  }
+
+  return false;
 }
 
 void TERMINAL::process_output_2(std::string& raw_text)

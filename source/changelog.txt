@@ -1,3 +1,37 @@
+2.397_261129
+  - Console terminal, step 2 of ReGIS vector graphics: it is
+      drawn now.  When a program in the console draws with
+      ReGIS (vtweather, via vtpen), the console shows the
+      shapes as white lines on an opaque black layer over the
+      text.  The text is still there underneath and comes back
+      when the drawing is cleared (S(E), ESC [ 2 J, clear, reset,
+      or the program quits).
+  - New header only file regis_draw.h draws the shapes with
+      ImGui.  Filled shapes that are not convex are cut into
+      triangles here, so it does not need AddConcavePolyFilled,
+      which older ImGui does not have.  Written to compile with
+      ImGui 1.89 to 1.93.
+  - terminal.cpp now answers the questions a program asks the
+      terminal: ESC [ c now says ReGIS (feature 3), ESC [ > c,
+      ESC [ > 0 q, and ESC [ 14 t, 16 t, 18 t (window size and
+      cell size).  Programs are told a screen of 87 x 26 cells,
+      no bigger than 800 x 480 pixels, in the shape of the real
+      cells.  Questions about Sixel are not answered, so a
+      program never uses Sixel here.
+  - widgets_terminal.cpp: calls regis_draw, tells the terminal
+      the real size of a cell, and draws the tab buttons above
+      the graphics (ImDrawList channels).
+  - Known: the black layer hides all text while a drawing is
+      shown, so the cards and labels of vtweather are not seen
+      (its p key turns the pen map off and shows the letters).
+      After a program leaves, its last text is still on the
+      screen: use clear.
+  - Tested only here, not on the Pi: with a real bash, the real
+      vtweather (offline), and the real widgets_terminal.cpp in
+      a mock directory, on ImGui 1.89.9, 1.91.9 and 1.93.2, and
+      g++ 12, 13 and 15.  In the console, run vtweather and
+      look for the map lines in white on black.
+
 2.396_261129
   - Console terminal, step 1 of ReGIS vector graphics.  The
       terminal now takes in device control strings (ESC P ...
