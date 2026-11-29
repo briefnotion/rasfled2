@@ -106,6 +106,50 @@ class REGIS_PLOT
   size_t dropped() const { return DROPPED; }
   // Shapes thrown away because of the limits.
 
+  void set_grid(int Rows, int Cols)
+  {
+    // The text grid the screen is divided into (the terminal says it once).
+    GRID_ROWS = Rows > 0 ? Rows : 0;
+    GRID_COLS = Cols > 0 ? Cols : 0;
+    CELL_SHAPES.assign((size_t)GRID_ROWS * (size_t)GRID_COLS, std::vector<uint32_t>());
+    rebuild_cells();
+  }
+
+  void wipe_cell(int Row, int Col)
+  {
+    wipe_cells(Row, Col, Col + 1);
+  }
+
+  void wipe_cells(int Row, int Col_From, int Col_To)
+  {
+    // Text was written into (or cleared from) the cells of a row, Col_From up to Col_To.
+    //  On a real ReGIS terminal (xterm) that takes the ReGIS pixels in those cells away.
+    //  Here every shape that passes through one of the cells is taken away.  A program
+    //  that draws a new picture writes letters where the old lines were, which clears
+    //  them, and one that writes a letter over a picture draws the picture again.
+    if (VISIBLE_COUNT == 0 || Row < 0 || Row >= GRID_ROWS)
+    {
+      return;
+    }
+
+    const int from = std::max(0, Col_From);
+    const int to = std::min(GRID_COLS, Col_To);
+    for (int col = from; col < to; col++)
+    {
+      std::vector<uint32_t> &list = CELL_SHAPES[(size_t)Row * (size_t)GRID_COLS + (size_t)col];
+      for (uint32_t index : list)
+      {
+        kill_shape(index);
+      }
+      list.clear();
+    }
+
+    if (DEAD_COUNT > 4096 && DEAD_COUNT > SHAPES.size() / 2)
+    {
+      compact();
+    }
+  }
+
   private:
 
   // The pen, in the coordinates of the program.
@@ -125,6 +169,155 @@ class REGIS_PLOT
   size_t DEAD_COUNT = 0;
   size_t POINT_COUNT = 0;   // Points held, the dead ones too.
   size_t DROPPED = 0;
+
+  // For each text cell, the shapes (places in SHAPES) that pass through it.  An entry may be
+  //  for a shape that is gone; look at ALIVE.
+  int GRID_ROWS = 0;
+  int GRID_COLS = 0;
+  std::vector<std::vector<uint32_t>> CELL_SHAPES;
+
+  void kill_shape(size_t Index)
+  {
+    // Take a white shape away.  (It is cleaned out of SHAPES later.)
+    REGIS_SHAPE &shape = SHAPES[Index];
+    if (shape.ALIVE == false)
+    {
+      return;
+    }
+    shape.ALIVE = false;
+    if (shape.ERASED == false)
+    {
+      VISIBLE_COUNT--;
+    }
+    DEAD_COUNT++;
+
+    auto range = INDEX.equal_range(shape.HASH);
+    for (auto it = range.first; it != range.second; ++it)
+    {
+      if (it->second == Index)
+      {
+        INDEX.erase(it);
+        break;
+      }
+    }
+  }
+
+  void index_footprint(size_t Index)
+  {
+    // Note which text cells a white shape passes through (or, if it is filled, covers).
+    if (GRID_ROWS <= 0 || GRID_COLS <= 0)
+    {
+      return;
+    }
+
+    const REGIS_SHAPE &shape = SHAPES[Index];
+    const size_t count = shape.POINTS.size();
+    if (count == 0)
+    {
+      return;
+    }
+
+    auto add_cell = [&](int Row, int Col)
+    {
+      std::vector<uint32_t> &list = CELL_SHAPES[(size_t)Row * (size_t)GRID_COLS + (size_t)Col];
+      if (list.empty() || list.back() != (uint32_t)Index)
+      {
+        list.push_back((uint32_t)Index);
+      }
+    };
+
+    int last_cell = -1;
+    auto touch = [&](double X, double Y)
+    {
+      if (X < 0.0 || Y < 0.0 || X > 1.0 || Y > 1.0)
+      {
+        return;   // Off the screen.
+      }
+      const int col = std::min(GRID_COLS - 1, (int)std::floor(X * GRID_COLS));
+      const int row = std::min(GRID_ROWS - 1, (int)std::floor(Y * GRID_ROWS));
+      if (row * GRID_COLS + col != last_cell)
+      {
+        last_cell = row * GRID_COLS + col;
+        add_cell(row, col);
+      }
+    };
+
+    // The edges (a line; a filled shape has its outline closed), a tenth of a cell at a time.
+    const size_t edges = (count == 1) ? 0 : (shape.FILLED ? count : count - 1);
+    if (count == 1)
+    {
+      touch(shape.POINTS[0].X, shape.POINTS[0].Y);
+    }
+    for (size_t pos = 0; pos < edges; pos++)
+    {
+      const REGIS_POINT &a = shape.POINTS[pos];
+      const REGIS_POINT &b = shape.POINTS[(pos + 1) % count];
+      const double cells = std::max(std::fabs(b.X - a.X) * GRID_COLS, std::fabs(b.Y - a.Y) * GRID_ROWS);
+      const int steps = std::max(1, std::min(20000, (int)std::ceil(cells * 10.0)));
+      for (int step = 0; step <= steps; step++)
+      {
+        const double t = (double)step / (double)steps;
+        touch(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t);
+      }
+    }
+
+    // The inside of a filled shape: the cells whose middle is inside it.
+    if (shape.FILLED && count >= 3)
+    {
+      double min_x = 1e9, max_x = -1e9, min_y = 1e9, max_y = -1e9;
+      for (const REGIS_POINT &point : shape.POINTS)
+      {
+        min_x = std::min(min_x, point.X);
+        max_x = std::max(max_x, point.X);
+        min_y = std::min(min_y, point.Y);
+        max_y = std::max(max_y, point.Y);
+      }
+      const int col0 = std::max(0, (int)std::floor(min_x * GRID_COLS));
+      const int col1 = std::min(GRID_COLS - 1, (int)std::floor(max_x * GRID_COLS));
+      const int row0 = std::max(0, (int)std::floor(min_y * GRID_ROWS));
+      const int row1 = std::min(GRID_ROWS - 1, (int)std::floor(max_y * GRID_ROWS));
+      if (col1 >= col0 && row1 >= row0 && (double)(col1 - col0 + 1) * (double)(row1 - row0 + 1) * (double)count <= 2000000.0)
+      {
+        for (int row = row0; row <= row1; row++)
+        {
+          for (int col = col0; col <= col1; col++)
+          {
+            const double px = ((double)col + 0.5) / GRID_COLS;
+            const double py = ((double)row + 0.5) / GRID_ROWS;
+            bool inside = false;
+            for (size_t pos = 0, prev = count - 1; pos < count; prev = pos++)
+            {
+              const REGIS_POINT &a = shape.POINTS[pos];
+              const REGIS_POINT &b = shape.POINTS[prev];
+              if ((a.Y > py) != (b.Y > py) && px < (b.X - a.X) * (py - a.Y) / (b.Y - a.Y) + a.X)
+              {
+                inside = !inside;
+              }
+            }
+            if (inside)
+            {
+              add_cell(row, col);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  void rebuild_cells()
+  {
+    for (std::vector<uint32_t> &list : CELL_SHAPES)
+    {
+      list.clear();
+    }
+    for (size_t pos = 0; pos < SHAPES.size(); pos++)
+    {
+      if (SHAPES[pos].ALIVE && SHAPES[pos].ERASED == false)
+      {
+        index_footprint(pos);
+      }
+    }
+  }
 
   static double limit_screen(double Value)
   {
@@ -174,6 +367,8 @@ class REGIS_PLOT
       }
     }
     DEAD_COUNT = 0;
+
+    rebuild_cells();
   }
 
   void add_shape(std::vector<REGIS_POINT> &Points, bool Filled)
@@ -203,6 +398,27 @@ class REGIS_PLOT
       }
     }
 
+    if (ERASE_MODE == false)
+    {
+      // The same shape drawn again is the same pixels drawn once more: the old one goes, and
+      //  the new one is on top of anything that came after it.
+      size_t same = SHAPES.size();
+      auto range = INDEX.equal_range(hash);
+      for (auto it = range.first; it != range.second; ++it)
+      {
+        const REGIS_SHAPE &old = SHAPES[it->second];
+        if (old.ALIVE && old.FILLED == Filled && old.POINTS == Points)
+        {
+          same = it->second;
+          break;
+        }
+      }
+      if (same < SHAPES.size())
+      {
+        kill_shape(same);
+      }
+    }
+
     // Make room, if the lists have grown too big.
     if (SHAPES.size() >= MAX_SHAPES || POINT_COUNT + Points.size() > MAX_POINTS)
     {
@@ -229,6 +445,7 @@ class REGIS_PLOT
     {
       INDEX.emplace(hash, SHAPES.size() - 1);
       VISIBLE_COUNT++;
+      index_footprint(SHAPES.size() - 1);
     }
   }
 
@@ -913,6 +1130,10 @@ inline void REGIS_PLOT::clear()
 {
   SHAPES.clear();
   INDEX.clear();
+  for (std::vector<uint32_t> &list : CELL_SHAPES)
+  {
+    list.clear();
+  }
   VISIBLE_COUNT = 0;
   DEAD_COUNT = 0;
   POINT_COUNT = 0;

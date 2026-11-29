@@ -1,3 +1,31 @@
+2.399_261129
+  - Console, ReGIS graphics: fixed old lines staying on the
+      screen after a program changed its picture.  Found in the
+      live mock: after a vtweather zoom or pan the old map stayed
+      until its refresh, a few seconds later (the shapes kept
+      piling up: 48, 90, 135, up to 384).
+  - Cause: vtweather does not erase its old lines.  It writes
+      letters again where they were, and in xterm a character
+      written into a cell wipes the ReGIS pixels in that cell.
+      The console keeps the shapes in a list, so nothing wiped
+      them.
+  - Now the list knows which shapes pass through each text
+      cell, and a character written into a cell (or a clear such
+      as ESC [ K, ESC [ J) removes the shapes in it.  A shape
+      that is touched is removed whole; programs draw the
+      picture again when a letter lands under it, as they do for
+      xterm.  Drawing the same line twice is now one line (the
+      same pixels), so erasing it once takes it away.
+  - Only regis_plot.h and terminal.cpp changed.  Text written
+      right over a line now removes it, as on xterm.
+  - Tested only here, not on the Pi: the real vtweather zoomed
+      and panned in the console (the shape count stays 42 to
+      60), 88 terminal checks, 29 with a real bash, the real
+      widgets_terminal.cpp in a mock directory, ImGui 1.89.9 and
+      1.91.9, g++ 12, 13 and 15.  In the console, run vtweather
+      with --no-color, zoom and pan, and the old picture should
+      go at once.
+
 2.398_261129
   - Console, ReGIS graphics: text is now drawn over the
       graphics by default, and there is a button to change it.

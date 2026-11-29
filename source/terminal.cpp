@@ -312,6 +312,7 @@ void TERMINAL::clear_row_range_full_line(int row)
   // Standard VT behavior is to clear with current SGR attributes.
   Cell clear_cell = CURRENT_ATTRS;
   clear_cell.character = U' ';
+  PLOT.wipe_cells(row, 0, COLS);
   std::fill(SCREEN[row], SCREEN[row] + COLS, clear_cell);
 }
 
@@ -434,6 +435,7 @@ void TERMINAL::clear_row_range(int start_col, int end_col)
     
     if (actual_start < actual_end)
     {
+      PLOT.wipe_cells(CURRENT_ROW, actual_start, actual_end);
       std::fill(SCREEN[CURRENT_ROW] + actual_start, 
                 SCREEN[CURRENT_ROW] + actual_end, 
                 clear_cell);
@@ -759,6 +761,7 @@ void TERMINAL::screen_scoll_up()
 
 void TERMINAL::screen_clear()
 {
+  PLOT.clear();   // The whole screen: the ReGIS drawing goes too.
   Cell tmp_blank_cell;
   for (int row_pos = 0; row_pos < ROWS; row_pos++)
   {
@@ -776,6 +779,7 @@ void TERMINAL::screen_erase_to_end()
   for (int r = CURRENT_ROW; r < ROWS; r++) 
   {
     int start_c = (r == CURRENT_ROW) ? CURRENT_COL : 0;
+    PLOT.wipe_cells(r, start_c, COLS);
     for (int c = start_c; c < COLS; c++) 
     {
       SCREEN[r][c] = CURRENT_ATTRS;
@@ -786,6 +790,7 @@ void TERMINAL::screen_erase_to_end()
 void TERMINAL::screen_erase_line_to_end()
 {
   // Clear only from the current column to the end of the current row
+  PLOT.wipe_cells(CURRENT_ROW, CURRENT_COL, COLS);
   for (int c = CURRENT_COL; c < COLS; c++) 
   {
     SCREEN[CURRENT_ROW][c] = CURRENT_ATTRS;
@@ -1189,6 +1194,7 @@ void TERMINAL::write_to_screen(char32_t Character)
   {
     Cell new_cell = CURRENT_ATTRS;
     new_cell.character = Character;
+    PLOT.wipe_cell(CURRENT_ROW, CURRENT_COL);   // (as on a ReGIS terminal, a letter takes the picture in its cell away)
     SCREEN[CURRENT_ROW][CURRENT_COL] = new_cell;
 
     // Advance the cursor
@@ -1534,6 +1540,9 @@ void TERMINAL::process_output_2(std::string& raw_text)
  */
 TERMINAL::TERMINAL()
 {
+  // The ReGIS shapes need to know the text grid: text written into a cell takes them away.
+  PLOT.set_grid(ROWS, COLS);
+
   // Use the reset routine to establish the initial state
   reset();
 }
