@@ -162,7 +162,10 @@ inline void regis_fill_concave(ImDrawList *Draw_List, const std::vector<ImVec2> 
 
 // Area_Position, Area_Size: the part of the screen to cover (the text), in screen pixels.
 // Surface_Width, Surface_Height: the size of the ReGIS screen programs were told about.  It is
-//  drawn as large as fits in the area, with the same shape, in the middle of it.
+//  stretched to fill the area exactly, each way on its own: the screen programs are told about
+//  is a whole number of pixels per cell, the text cells are not, so one scale for both ways
+//  would leave the lines a few pixels away from the letters.  This way cell (column, row) of
+//  the drawing is exactly on cell (column, row) of the text.
 inline void regis_draw(ImDrawList *Draw_List, const REGIS_PLOT &Plot,
                         ImVec2 Area_Position, ImVec2 Area_Size,
                         float Surface_Width, float Surface_Height)
@@ -176,11 +179,11 @@ inline void regis_draw(ImDrawList *Draw_List, const REGIS_PLOT &Plot,
   const ImU32 color_black = IM_COL32(0, 0, 0, 255);
   const ImU32 color_white = IM_COL32(255, 255, 255, 255);
 
-  const float scale = std::min(Area_Size.x / Surface_Width, Area_Size.y / Surface_Height);
-  const ImVec2 size(Surface_Width * scale, Surface_Height * scale);
-  const ImVec2 origin(Area_Position.x + (Area_Size.x - size.x) / 2.0f,
-                      Area_Position.y + (Area_Size.y - size.y) / 2.0f);
-  const float thickness = std::max(1.0f, scale);
+  const float scale_x = Area_Size.x / Surface_Width;
+  const float scale_y = Area_Size.y / Surface_Height;
+  const ImVec2 size(Area_Size.x, Area_Size.y);
+  const ImVec2 origin(Area_Position.x, Area_Position.y);
+  const float thickness = std::max(1.0f, (scale_x + scale_y) / 2.0f);
 
   // Filled shapes with hard edges: shapes that touch (vtpen fills with strips) then meet
   //  without a seam.

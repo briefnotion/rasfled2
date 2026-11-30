@@ -1,3 +1,22 @@
+2.400_261130
+  - Console, ReGIS graphics: the drawing now lines up with the
+      text cell by cell.  Before, the picture was stretched by
+      one scale for both directions and centred.  Programs are
+      told a screen of whole pixels per cell (such as 9 x 16),
+      the real text cells are not whole pixels, so the two
+      grids only matched in the middle of the screen: lines
+      drifted from the letters up to about 3 pixels toward the
+      top, bottom and sides (measured here for cell widths 9.3,
+      10 and 10.8 pixels).
+  - Now each direction is stretched on its own to fill the text
+      area exactly, so cell (column, row) of the drawing is on
+      cell (column, row) of the text.  Circles become very
+      slightly oval, the same stretch the letters have.
+  - Only regis_draw.h changed.
+  - Tested only here, not on the Pi: the real draw function's
+      line positions at three cell widths (old code drifted,
+      new code a constant 1 pixel), the real widgets_terminal.cpp
+      in a mock directory (19 checks), the live mock (10 checks).
 2.399_261129
   - Console, ReGIS graphics: fixed old lines staying on the
       screen after a program changed its picture.  Found in the
