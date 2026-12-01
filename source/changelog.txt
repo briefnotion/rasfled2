@@ -1,3 +1,25 @@
+2.401_261201
+  - Console, ReGIS graphics: the drawing is now the same width as
+      the text.  Found with a photo of the Pi and a mock that
+      loads the same fonts: the map lines drifted to the right,
+      by up to 60 pixels at the right edge of the console.
+  - Cause: the width of one character cell was measured with
+      ImGui::CalcTextSize("M"), which rounds up to a whole pixel.
+      The console font really advances 9.31 pixels, so the cell
+      was taken as 10 and the graphics covered 87 x 10 = 870
+      pixels over text that is 87 x 9.31 = 810 pixels wide.
+  - Now 100 characters are measured and divided by 100, so the
+      rounding is lost in it (also right if a version of ImGui
+      does not round).  The terminal is told the real cell, so
+      programs are told cells of 9 x 17 pixels, not 9 x 16.
+  - Only widgets_terminal.cpp changed.
+  - Tested only here, not on the Pi: the real widgets_terminal.cpp
+      in a mock directory with rasfled's exact font setup, in the
+      scene of the photo from the Pi.  A test program drew a vtpen
+      grid around every cell of a screen of letters: before, the
+      grid was 60 pixels wider than the letters; now it covers
+      them and drifts under 0.3 pixel from the first column to
+      the last.  23 checks and 9 grid checks pass.
 2.400_261130
   - Console, ReGIS graphics: the drawing now lines up with the
       text cell by cell.  Before, the picture was stretched by

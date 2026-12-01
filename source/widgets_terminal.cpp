@@ -224,7 +224,10 @@ void TERMINAL_SCREEN::display_terminal(system_data &sdSysData, TERMINAL &Term)
         //  drawing covers this area.
         ImGui::SetCursorPos(start_position);
         const ImVec2 text_screen_position = ImGui::GetCursorScreenPos();
-        const float cell_width = ImGui::CalcTextSize("M").x;
+        // (ImGui::CalcTextSize rounds its answer up to a whole pixel: one "M" of this font,
+        //  9.31 pixels wide, would be measured as 10.  A whole line is measured and divided, so
+        //  the rounding is lost in it.  Otherwise the graphics are wider than the text.)
+        const float cell_width = ImGui::CalcTextSize(std::string(100, 'M').c_str()).x / 100.0f;
 
         // Tell the terminal how big a cell is, so it can tell programs how big its ReGIS
         //  screen is.
