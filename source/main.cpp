@@ -1240,6 +1240,7 @@ int loop_2(bool TTY_Only)
         {
           sdSystem.SCREEN_COMMS.printw("  V");
           // Turn off the lights
+          sdSystem.SCREEN_COMMS.command_text_set(" lightsoff");
           sdSystem.PANEL_CONTROL.shutdown_procedure_step++;
         }
 

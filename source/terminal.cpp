@@ -1799,7 +1799,9 @@ void TERMINAL::create()
 {
 	start_shell();
 	T = std::thread(&TERMINAL::reader_thread, this);
-	T.detach();
+	// Not detached: the destructor kills the shell, which ends the reader thread, and then joins
+	//  it.  A detached thread kept running after the object was freed, and wrote into it
+	//  (SHELL_EXITED).  Harmless when the program ends, but not on ' restart'.
 }
 
 /**

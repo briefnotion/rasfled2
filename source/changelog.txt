@@ -1,3 +1,34 @@
+2.402_261209
+  - Shutdown and reboot: the system now waits 30 seconds after
+      the program has finished before it powers off or reboots.
+      Before, "sudo shutdown now" ran at the end of the shutdown
+      steps, while the program was still closing: the track save
+      and the power-down animation could be cut off, and the
+      system could start up again with damaged files.
+  - commands.h: the shutdown and reboot commands are now
+      "setsid sh -c 'sleep 30 && sudo shutdown now'" and
+      "... sudo reboot", run in the background.  setsid keeps
+      the waiting command alive when the program ends and the
+      terminal it was started in closes (tested: a plain
+      background sleep is killed then, and the system would
+      never shut down).  The old commands are left as comments.
+  - main.cpp: put back the " lightsoff" command in the "turn off
+      the lights" step of the shutdown steps.  It was removed in
+      2.365, maybe by accident.  Without it the LEDs would stay
+      on their last picture during the 30 seconds.
+  - terminal.cpp: the console's reader thread is no longer
+      detached.  It kept running after its terminal object was
+      freed and wrote into it (found with AddressSanitizer on
+      the real terminal.cpp).  Harmless when the program ends, but
+      a ' restart' went on running with damaged memory, which
+      may have been the drop to the command line.  The
+      destructor already joined the thread.
+  - Tested only here, not on the Pi: the delayed command returns
+      at once and still runs after the program and its terminal
+      have ended; 15 create and destroy rounds of the console
+      with no memory errors; the edited files compile with the
+      strict flags (main.cpp could not be compiled here, it
+      needs wiringPi).
 2.401_261201
   - Console, ReGIS graphics: the drawing is now the same width as
       the text.  Found with a photo of the Pi and a mock that

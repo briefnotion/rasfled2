@@ -37,11 +37,19 @@ class COMMANDS
 // Commands that can be executed as if from a shell prompt.
 {
   private:
-  string SHUTDOWN_NOW = "sudo shutdown now";
+  // The shutdown waits 30 seconds, so the program can finish closing and saving (the camera,
+  //  the track, the window, the logs) before the system starts to stop it.  It runs in the
+  //  background, so the program is not held up.  "setsid" keeps it alive when the program ends
+  //  and the terminal it was started in closes.  (Without it, the closing terminal kills the
+  //  waiting shutdown and the system would never shut down.)
+  string SHUTDOWN_NOW = "setsid sh -c 'sleep 30 && sudo shutdown now' > /dev/null 2>&1 &";
+  //string SHUTDOWN_NOW = "sudo shutdown now";      // The old one: shuts down at once.
   //string SHUTDOWN_NOW = "sudo shutdown -h -t 5";
                     //  "sleep 5 && sudo shutdown now &"
 
-  string REBOOT = "sudo reboot";
+  // Same as SHUTDOWN_NOW: waits 30 seconds, in the background, and survives the program ending.
+  string REBOOT = "setsid sh -c 'sleep 30 && sudo reboot' > /dev/null 2>&1 &";
+  //string REBOOT = "sudo reboot";      // The old one: reboots at once.
                     //  "sleep 5 && sudo shutdown now &"
 
   public:
