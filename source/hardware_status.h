@@ -20,7 +20,6 @@
 
 #include "stringthings.h"
 #include "helper.h"
-#include <wiringPi.h>
 
 
 class HARDWARE_STATUS

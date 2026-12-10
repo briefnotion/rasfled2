@@ -7,6 +7,10 @@ Not all, but most, items used to create rasfled is available through Amazon and 
 Consider:  
 https://github.com/PlummersSoftwareLLC/NightDriverStrip
 
+## The apt packages in one go
+`build/aptgetstuff` installs whatever is missing of the apt packages named below, fonts included (`./aptgetstuff -n` only 
+lists them).  The imgui and stb folders are still cloned by hand.
+
 ## Install Build Essentials and Manuals
 Necessay for compiler and building tools
 ```
@@ -35,8 +39,8 @@ Installs the graphics drivers that imgui uses to access the OpenGL lay.  May not
 `sudo apt install libglfw3 libglfw3-dev`
 
 ## Install the Boost libraries
-The booste libraries are used to show the core temps on the main screen.  
-`sudo apt install libboost-all-dev`
+The boost libraries are used for the program's files and folders.  
+`sudo apt install libboost-dev libboost-system-dev libboost-thread-dev libboost-filesystem-dev`
 
 ## Install Camera libraries
 Libraries used by the USB backup camera.  

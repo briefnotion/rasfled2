@@ -21,7 +21,7 @@
 // DEFINITIONS
 // -------------------------------------------------------------------------------------
 
-#define Revision "2.403_261210"
+#define Revision "2.404_261210"
 #define  QACODE  "A565"
 
 // -------------------------------------------------------------------------------------
@@ -284,16 +284,9 @@
 #define DOOR_SWITCH_LEEWAY_TIME 480   // Debounce - Leeway time for door switches in ms.
 
 // -------------------------------------------------------------------------------------
-// LED Strip Declarations  (WS2811 LEDs SETUP)
+// LED Strip Declarations
 
 #define DEF_LED_LIGHTS_ENABLED  true
-
-#define TARGET_FREQ             WS2811_TARGET_FREQ
-#define GPIO_PIN                18
-#define DMA                     10
-//#define STRIP_TYPE            WS2811_STRIP_RGB		// WS2812/SK6812RGB integrated chip+leds
-#define STRIP_TYPE              WS2812_STRIP		// WS2812/SK6812RGB integrated chip+leds
-//#define STRIP_TYPE            SK6812_STRIP_RGBW		// SK6812RGBW (NOT SK6812RGB)
 
 // StupidRandom Parameters
 #define StuRNDsize              100

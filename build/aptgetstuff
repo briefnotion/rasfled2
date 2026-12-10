@@ -1,0 +1,74 @@
+#!/bin/sh
+# Get what rasfled needs from apt: compiler, libraries, tools and the console's fonts (see build.md).  Run it from this
+# directory, with an internet connection:
+#   ./aptgetstuff        install what is missing (apt shows the list and asks before it does anything)
+#   ./aptgetstuff -n     only show what is missing
+# What is already installed is not upgraded.
+cd "$(dirname "$0")" || exit 1
+
+PACKAGES="
+build-essential cmake manpages-dev
+libglfw3 libglfw3-dev libgl-dev
+libboost-dev libboost-system-dev libboost-thread-dev libboost-filesystem-dev
+libopencv-dev
+v4l-utils i2c-tools rsyslog
+fonts-dejavu-core fonts-dejavu-extra fonts-noto-core fonts-noto-cjk
+"
+
+list_only=no
+case "${1:-}" in
+    "") ;;
+    -n) list_only=yes ;;
+    *) sed -n '2,6p' "./$(basename "$0")" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac
+
+# The source folders that sit beside rasfled2.  They do not come from apt: only say if one is not there.
+check_folders() {
+    for folder in imgui stb; do
+        [ -d "../../$folder" ] || echo "note: the $folder folder is missing beside rasfled2 (it does not come from apt)"
+    done
+}
+
+installed() {
+    dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'install ok installed'
+}
+
+missing=
+for package in $PACKAGES; do
+    installed "$package" || missing="$missing $package"
+done
+
+if [ -z "$missing" ]; then
+    echo "apt: everything rasfled needs is installed"
+    check_folders
+    exit 0
+fi
+echo "not installed:$missing"
+if [ "$list_only" = yes ]; then check_folders; exit 0; fi
+
+sudo apt-get update || echo "aptgetstuff: apt could not refresh its list (no internet?); trying with what it has" >&2
+
+# One package apt does not have would stop the whole install, so those are left out and named at the end.
+wanted=
+unknown=
+for package in $missing; do
+    candidate=$(LC_ALL=C apt-cache policy "$package" 2>/dev/null | sed -n 's/^ *Candidate: //p' | head -n 1)
+    if [ -n "$candidate" ] && [ "$candidate" != "(none)" ]; then
+        wanted="$wanted $package"
+    else
+        unknown="$unknown $package"
+    fi
+done
+
+result=0
+if [ -n "$wanted" ]; then
+    sudo apt-get install --no-upgrade $wanted || { echo "aptgetstuff: the install did not finish" >&2; result=1; }
+fi
+
+if [ -n "$unknown" ]; then
+    echo "aptgetstuff: apt here does not have:$unknown" >&2
+    result=1
+fi
+
+check_folders
+exit $result

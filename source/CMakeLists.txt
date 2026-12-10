@@ -97,7 +97,6 @@ target_sources(rasfled PRIVATE
 target_compile_definitions(rasfled PRIVATE BOOST_BIND_GLOBAL_PLACEHOLDERS)
 
 target_link_libraries(rasfled 
-  ${WIRINGPI_LIBRARIES} 
   glfw
   ${OPENGL_LIBRARIES}
   ${PTHREAD_LIBRARIES}

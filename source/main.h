@@ -64,7 +64,6 @@
 #include <iostream>
 #include <cmath>
 #include <future>
-#include <wiringPi.h>
 #include <string>
 #include <chrono>
 #include <unistd.h>
@@ -81,9 +80,6 @@
 
 //#include "../../imgui/misc/cpp/imgui_stdlib.h"
 
-// Distros: Jeremy Garff <jer @ jers.net>
-//  Zips at https://github.com/jgarff/rpi_ws281x
-//static char VERSION[] = "XX.YY.ZZ";
 #include <stdint.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -94,14 +90,6 @@
 #include <signal.h>
 #include <stdarg.h>
 #include <getopt.h>
-
-//#include "clk.h"
-#include "../../rpi_ws281x/gpio.h"
-#include "../../rpi_ws281x/dma.h"
-#include "../../rpi_ws281x/pwm.h"
-//#include "version.h"
-
-#include "../../rpi_ws281x/ws2811.h"
 
 // RASFled related header files
 #include "definitions.h"

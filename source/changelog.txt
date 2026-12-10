@@ -1,3 +1,20 @@
+2.404_261210
+  - Removed wiringPi and the rpi_ws281x headers.  The LED code
+      writes to SPI itself and nothing called either one.  The
+      wiringPi.h and rpi_ws281x includes are gone, with the unused
+      LED strip defines in definitions.h and the library name in
+      CMakeLists.txt.  The rpi_ws281x folder is not needed to build.
+  - widgets_drawing.h: TRUE changed to true.  The name came from
+      wiringPi.h.
+  - build/aptgetstuff: new.  Installs whatever is missing of the apt
+      packages rasfled needs, fonts included.  "./aptgetstuff -n"
+      only lists them.
+  - build.md: the script, and the three Boost parts in place of all
+      of Boost.
+  - Tested only here, not on the Pi: builds with the strict flags
+      under GCC 15 and 12 with wiringPi.h and rpi_ws281x absent; the
+      script run with the installs only simulated.
+
 2.403_261210
   - Console: replaced with the terminal from imterm.  The parser and
       screen are vtmux's (source/vtmux); the tabs, ReGIS graphics,

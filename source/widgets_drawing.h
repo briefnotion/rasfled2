@@ -74,8 +74,8 @@ void Graphical_Number(ImDrawList *Draw_List, system_data &sdSysData, ImVec2 Posi
 class PROPERTY_ORIENTATION
 {
   public:
-  bool LEFT_TO_RIGHT = TRUE;                // Defalt - plot points start on left side
-  bool BOTTOM_TO_TOP = TRUE;                // Defalt - 0 value points start on bottom
+  bool LEFT_TO_RIGHT = true;                // Defalt - plot points start on left side
+  bool BOTTOM_TO_TOP = true;                // Defalt - 0 value points start on bottom
 };
 
 // ---------------------------------------------------------------------------------------
@@ -323,8 +323,8 @@ class DRAW_D2_PLOT_PROPERTIES
 
   float DATA_POINTS_VALUE_MAX = 100;        // Max value, top of graph value.
 
-  bool LEFT_TO_RIGHT = TRUE;                // Defalt - plot points start on left side
-  bool BOTTOM_TO_TOP = TRUE;                // Defalt - 0 value points start on bottom
+  bool LEFT_TO_RIGHT = true;                // Defalt - plot points start on left side
+  bool BOTTOM_TO_TOP = true;                // Defalt - 0 value points start on bottom
 };
 
 class DRAW_D2_PLOT
@@ -498,8 +498,8 @@ class DRAW_D2_PLOT_DEGENERATE_PROPERTIES
   //int VECTOR_SIZE = 100;    // Testing Extreme case scenario: 100 points
   //int VECTOR_SIZE = 3000;    // Testing Extreme case scenario: 3000 points
 
-  bool LEFT_TO_RIGHT = TRUE;  // Defalt - plot points start on left side
-  bool BOTTOM_TO_TOP = TRUE;  // Defalt - 0 value points start on bottom
+  bool LEFT_TO_RIGHT = true;  // Defalt - plot points start on left side
+  bool BOTTOM_TO_TOP = true;  // Defalt - 0 value points start on bottom
   
   float TIME_SCALE   = 0.355f;  // 1.2  - first quarter 10 seconds
                                 // .355 - first 10% 10 seconds
