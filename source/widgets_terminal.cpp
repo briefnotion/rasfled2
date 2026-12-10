@@ -15,6 +15,283 @@
 #include "widgets_terminal.h"
 #include "regis_draw.h"
 
+#include <fstream>
+
+// ---------------------------------------------------------------------------------------
+// Fonts
+
+// What the bold and italic console fonts hold: Latin, Greek, punctuation, box drawing and blocks.  Less than FONT_CONSOLE, on purpose:
+//  before ImGui 1.92 every font of the program is drawn into one texture, and a Pi 3 cannot make one taller than 2048 pixels.  Loading
+//  these three with all of the console's characters needed 4096, and no text at all would have shown.  A character not listed here is
+//  drawn with FONT_CONSOLE.
+static const ImWchar CONSOLE_VARIANT_RANGES[] =
+{
+  0x0020, 0x00FF,       // Basic Latin
+  0x0370, 0x03FF,       // Greek
+  0x2000, 0x206F,       // General Punctuation
+  0x2500, 0x259F,       // Box Drawing, Block Elements
+  0,
+};
+
+static bool console_variant_has(char32_t Code_Point)
+{
+  for (int i = 0; CONSOLE_VARIANT_RANGES[i] != 0; i += 2)
+  {
+    if (Code_Point >= CONSOLE_VARIANT_RANGES[i] && Code_Point <= CONSOLE_VARIANT_RANGES[i + 1])
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
+void TERMINAL_SCREEN::load_fonts(system_data &sdSysData, float Size)
+{
+  ImGuiIO &io = ImGui::GetIO();
+
+  // Half-width katakana (matrix screens), from Noto Sans CJK, made as wide as one cell.  Only those 63 characters.
+  static const ImWchar katakana_ranges[] = { 0xFF61, 0xFF9F, 0 };
+  static std::vector<char> katakana_font;       // (ImGui reads from it while it builds, and may again: it is kept.)
+  const char *katakana_path = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc";
+
+  if (std::filesystem::exists(katakana_path))
+  {
+    std::ifstream file(katakana_path, std::ios::binary);
+    katakana_font.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+  }
+
+  if (katakana_font.empty())
+  {
+    sdSysData.SCREEN_COMMS.printw("[Warning] NotoSansCJK not found. Used for console katakana.");
+    sdSysData.SCREEN_COMMS.printw("  To Install: sudo apt install fonts-noto-cjk");
+    std::cerr << "[Warning] NotoSansCJK not found.  To Install: sudo apt install fonts-noto-cjk" << std::endl;
+  }
+  else
+  {
+    io.Fonts->Build();    // The width of "A" is needed.
+    const float mono_width = sdSysData.PANEL_CONTROL.FONT_CONSOLE->CalcTextSizeA(Size, FLT_MAX, 0.0f, "A").x;
+
+    ImFontConfig config;
+    config.MergeMode = true;                    // into the last font added: FONT_CONSOLE
+    config.GlyphMinAdvanceX = mono_width;
+    config.GlyphMaxAdvanceX = mono_width;
+    config.FontDataOwnedByAtlas = false;
+    config.FontNo = 0;                          // Noto Sans CJK JP
+    io.Fonts->AddFontFromMemoryTTF(katakana_font.data(), (int)katakana_font.size(), Size, &config, katakana_ranges);
+  }
+
+  auto load = [&](const char *Path) -> ImFont*
+  {
+    if (std::filesystem::exists(Path) == false)
+    {
+      return nullptr;
+    }
+    return io.Fonts->AddFontFromFileTTF(Path, Size, nullptr, CONSOLE_VARIANT_RANGES);
+  };
+
+  sdSysData.PANEL_CONTROL.FONT_CONSOLE_BOLD        = load("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf");
+  sdSysData.PANEL_CONTROL.FONT_CONSOLE_ITALIC      = load("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Oblique.ttf");
+  sdSysData.PANEL_CONTROL.FONT_CONSOLE_BOLD_ITALIC = load("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-BoldOblique.ttf");
+
+  io.Fonts->Build();
+}
+
+// ---------------------------------------------------------------------------------------
+
+void TERMINAL_SCREEN::draw_rows(system_data &sdSysData, TERMINAL &Term, ImVec2 Origin, float Cell_W, float Cell_H, int Rows, int Cols,
+                                const std::function<void()> &Between_Backgrounds_And_Letters)
+{
+  // Every row is drawn from its cells, with the draw list: ImGui's text calls draw one color per call, but a draw list call takes the
+  //  color with it, so a row is a few runs of cells with the same style.  Where each run starts is worked out from its column
+  //  (column * cell width), not from the text before it.
+  ImDrawList *list = ImGui::GetWindowDrawList();
+  const CORPO_PALETTE &corpo = CORPO;
+  // Ordinary text and the cursor: the text color, or on the way to the corpo white.
+  const ImU32 default_fg = corpo_mix(ImGui::GetColorU32(ImGuiCol_Text), corpo.WHITE, corpo.BLEND);
+  const ImU32 own_text_color = ImGui::GetColorU32(ImGuiCol_Text);
+
+  auto font_for = [&](const CELL_STYLE &Style) -> ImFont*
+  {
+    ImFont *font = sdSysData.PANEL_CONTROL.FONT_CONSOLE;
+    if (Style.BOLD && Style.ITALIC && sdSysData.PANEL_CONTROL.FONT_CONSOLE_BOLD_ITALIC != nullptr)
+    {
+      font = sdSysData.PANEL_CONTROL.FONT_CONSOLE_BOLD_ITALIC;
+    }
+    else if (Style.BOLD && sdSysData.PANEL_CONTROL.FONT_CONSOLE_BOLD != nullptr)
+    {
+      font = sdSysData.PANEL_CONTROL.FONT_CONSOLE_BOLD;
+    }
+    else if (Style.ITALIC && sdSysData.PANEL_CONTROL.FONT_CONSOLE_ITALIC != nullptr)
+    {
+      font = sdSysData.PANEL_CONTROL.FONT_CONSOLE_ITALIC;
+    }
+    return font;
+  };
+
+  // Two passes.  All the backgrounds go first and then all the letters, so that no background covers the letters of the row above it
+  //  (a letter may reach past its cell: tall and low glyphs, underlines).
+  ALL_CELLS.resize((size_t)Rows);
+  ALL_STYLES.resize((size_t)Rows);
+
+  for (int row = 0; row < Rows; row++)
+  {
+    std::vector<TERMINAL_CELL> &row_cells = ALL_CELLS[(size_t)row];
+    std::vector<CELL_STYLE> &row_styles = ALL_STYLES[(size_t)row];
+    Term.get_row(row, CURSOR_ON, row_cells);
+    const int cols = std::min(Cols, (int)row_cells.size());
+    const float y = Origin.y + (float)row * Cell_H;
+
+    row_styles.resize((size_t)cols);
+    for (int col = 0; col < cols; col++)
+    {
+      row_styles[(size_t)col] = resolve_cell_style_corpo(row_cells[(size_t)col], own_text_color, CURSOR_ON, corpo);
+    }
+
+    // Backgrounds: one rectangle for each run of cells with the same one.
+    for (int col = 0; col < cols;)
+    {
+      if (row_styles[(size_t)col].HAS_BG == false)
+      {
+        col++;
+        continue;
+      }
+      int end = col + 1;
+      while (end < cols && row_styles[(size_t)end].same_background(row_styles[(size_t)col]))
+      {
+        end++;
+      }
+      list->AddRectFilled(ImVec2(Origin.x + (float)col * Cell_W, y), ImVec2(Origin.x + (float)end * Cell_W, y + Cell_H),
+                          row_styles[(size_t)col].BG);
+      col = end;
+    }
+
+  }
+
+  // The layers, bottom to top: backgrounds, ReGIS graphics, letters.  So the drawn lines show over a
+  //  cell's background color, and the letters over the lines.
+  if (Between_Backgrounds_And_Letters)
+  {
+    Between_Backgrounds_And_Letters();
+  }
+
+  for (int row = 0; row < Rows; row++)
+  {
+    const std::vector<TERMINAL_CELL> &row_cells = ALL_CELLS[(size_t)row];
+    const std::vector<CELL_STYLE> &row_styles = ALL_STYLES[(size_t)row];
+    const int cols = std::min(Cols, (int)row_cells.size());
+    const float y = Origin.y + (float)row * Cell_H;
+
+    // Letters: one draw call for each run of cells with the same style.  A wide character takes two columns and ends its run
+    //  (the font may draw it narrower, and what follows must still start on its own column).
+    for (int col = 0; col < cols;)
+    {
+      if (row_cells[(size_t)col].ATTRS & vtmux::ATTR_WIDE_TAIL)
+      {
+        col++;
+        continue;
+      }
+
+      const CELL_STYLE &style = row_styles[(size_t)col];
+      const int start = col;
+      bool ink = false;
+      const bool in_variants = console_variant_has(row_cells[(size_t)col].CH);
+      RUN_TEXT.clear();
+
+      while (col < cols)
+      {
+        const TERMINAL_CELL &cell = row_cells[(size_t)col];
+        if ((cell.ATTRS & vtmux::ATTR_WIDE_TAIL) || row_styles[(size_t)col].same_text_style(style) == false ||
+            ((style.BOLD || style.ITALIC) && console_variant_has(cell.CH) != in_variants))
+        {
+          break;
+        }
+
+        terminal_append_utf8(RUN_TEXT, cell.CH);
+        if (cell.CH != U' ')
+        {
+          ink = true;
+        }
+        col++;
+
+        if (cell.ATTRS & vtmux::ATTR_WIDE)
+        {
+          col++;                                     // its second column
+          break;
+        }
+      }
+
+      if (style.INVISIBLE)
+      {
+        continue;
+      }
+
+      const float x0 = Origin.x + (float)start * Cell_W;
+      const float x1 = Origin.x + (float)std::min(col, cols) * Cell_W;
+
+      if (ink)
+      {
+        list->AddText(in_variants ? font_for(style) : sdSysData.PANEL_CONTROL.FONT_CONSOLE, Cell_H, ImVec2(x0, y), style.FG, RUN_TEXT.c_str(), RUN_TEXT.c_str() + RUN_TEXT.size());
+      }
+      if (style.UNDERLINE)
+      {
+        list->AddLine(ImVec2(x0, y + Cell_H - 1.5f), ImVec2(x1, y + Cell_H - 1.5f), style.FG, 1.0f);
+      }
+      if (style.STRIKE)
+      {
+        list->AddLine(ImVec2(x0, y + Cell_H * 0.5f), ImVec2(x1, y + Cell_H * 0.5f), style.FG, 1.0f);
+      }
+    }
+
+    // Cursors that are not blocks (a block is the cell in reverse, above).
+    for (int col = 0; col < cols; col++)
+    {
+      const int cursor = row_cells[(size_t)col].CURSOR;
+      if (cursor == 2)
+      {
+        list->AddRectFilled(ImVec2(Origin.x + (float)col * Cell_W, y + Cell_H - 2.0f), ImVec2(Origin.x + (float)(col + 1) * Cell_W, y + Cell_H), default_fg);
+      }
+      else if (cursor == 3)
+      {
+        list->AddRectFilled(ImVec2(Origin.x + (float)col * Cell_W, y), ImVec2(Origin.x + (float)col * Cell_W + 2.0f, y + Cell_H), default_fg);
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------
+
+// A key's sequence with the modifiers held, the way xterm sends them:  ESC [ 1 ; m A  for the arrows and  ESC [ n ; m ~  for the keys
+//  that end in "~", where m is 1, plus 1 for Shift, 2 for Alt and 4 for Ctrl.  (vtmux switches consoles on Alt with the arrows,
+//  ESC [ 1 ; 3 C and D.)
+static std::string terminal_modified_key(const std::string &Sequence, bool Shift, bool Alt, bool Ctrl)
+{
+  const int modifiers = 1 + (Shift ? 1 : 0) + (Alt ? 2 : 0) + (Ctrl ? 4 : 0);
+  if (modifiers == 1 || Sequence.empty())
+  {
+    return Sequence;
+  }
+
+  // An arrow, as ESC [ X or ESC O X.
+  if (Sequence.size() == 3 && Sequence[0] == '\x1B' && Sequence[2] >= 'A' && Sequence[2] <= 'D')
+  {
+    return "\x1B[1;" + std::to_string(modifiers) + Sequence[2];
+  }
+  if (Sequence.size() > 2 && Sequence[0] == '\x1B' && Sequence.back() == '~')
+  {
+    return Sequence.substr(0, Sequence.size() - 1) + ";" + std::to_string(modifiers) + "~";
+  }
+  if (Sequence == "\x09")
+  {
+    return Shift ? "\x1B[Z" : Sequence;                    // Shift+Tab
+  }
+  // Enter, Backspace, Ctrl+letter and the like: Alt puts ESC in front.
+  if (Alt && Sequence[0] != '\x1B')
+  {
+    return "\x1B" + Sequence;
+  }
+  return Sequence;
+}
+
 // ---------------------------------------------------------------------------------------
 
 void TERMINAL_SCREEN::display_terminal(system_data &sdSysData, TERMINAL &Term)
@@ -46,8 +323,49 @@ void TERMINAL_SCREEN::display_terminal(system_data &sdSysData, TERMINAL &Term)
       // Use a string buffer to capture the command, ensuring only ONE special key is processed per frame.
       std::string command_to_send;
 
+      // --- Looking back through the scrollback (these keys are not sent to the shell) ---
+      // Shift+PageUp / Shift+PageDown: a page (one line less, so a line stays in view).  Shift+Home: the oldest line.  Shift+End: the live
+      //  screen.  The mouse wheel: three lines a notch.  Typing anything else shows the live screen again (send_command does that).
+      {
+        ImGuiIO &scroll_io = ImGui::GetIO();
+        int page = 0;
+        {
+          const std::unique_lock<std::mutex> lock = Term.lock_screen();
+          page = std::max(1, Term.rows() - 1);
+        }
+
+        if (scroll_io.KeyShift)
+        {
+          if (ImGui::IsKeyPressed(ImGuiKey_PageUp, true))
+          {
+            Term.scroll_view(page);
+          }
+          else if (ImGui::IsKeyPressed(ImGuiKey_PageDown, true))
+          {
+            Term.scroll_view(-page);
+          }
+          else if (ImGui::IsKeyPressed(ImGuiKey_Home, false))
+          {
+            Term.scroll_view_to_top();
+          }
+          else if (ImGui::IsKeyPressed(ImGuiKey_End, false))
+          {
+            Term.scroll_view_to_live();
+          }
+        }
+
+        if (scroll_io.MouseWheel != 0.0f && ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows))
+        {
+          Term.scroll_view((int)std::lround(scroll_io.MouseWheel * 3.0f));
+        }
+      }
+
       // Determine the current cursor key mode to send the correct sequence
-      bool app_cursor_mode = Term.APP_CURSOR_MODE;
+      bool app_cursor_mode = false;
+      {
+        const std::unique_lock<std::mutex> lock = Term.lock_screen();
+        app_cursor_mode = Term.application_cursor_keys();
+      }
 
       // Sequences (Normal: CSI, Application: SS3)
       const char* up_seq    = app_cursor_mode ? "\x1BOA" : "\x1B[A";
@@ -56,32 +374,32 @@ void TERMINAL_SCREEN::display_terminal(system_data &sdSysData, TERMINAL &Term)
       const char* left_seq  = app_cursor_mode ? "\x1BOD" : "\x1B[D";
 
       // --- Arrow Keys for Navigation (Prioritized 1) ---
-      if (ImGui::IsKeyPressed(ImGuiKey_UpArrow, false))
+      if (ImGui::IsKeyPressed(ImGuiKey_UpArrow, true))
       {
         command_to_send = up_seq;
       }
-      else if (ImGui::IsKeyPressed(ImGuiKey_DownArrow, false))
+      else if (ImGui::IsKeyPressed(ImGuiKey_DownArrow, true))
       {
         command_to_send = down_seq;
       }
-      else if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow, false))
+      else if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow, true))
       {
         command_to_send = left_seq;
       }
-      else if (ImGui::IsKeyPressed(ImGuiKey_RightArrow, false))
+      else if (ImGui::IsKeyPressed(ImGuiKey_RightArrow, true))
       {
         command_to_send = right_seq;
       }
 
       // --- Standard Control Characters (Prioritized 2) ---
       // Enter/Return
-      else if (ImGui::IsKeyPressed(ImGuiKey_Enter, false))
+      else if (ImGui::IsKeyPressed(ImGuiKey_Enter, true))
       {
         // Send Carriage Return (\r), standard input for execution
         command_to_send = std::string("\r");
       }
       // Backspace
-      else if (ImGui::IsKeyPressed(ImGuiKey_Backspace, false))
+      else if (ImGui::IsKeyPressed(ImGuiKey_Backspace, true))
       {
         // Send ASCII 127 (DEL), which acts as a backspace in a shell
         command_to_send = std::string("\x7F");
@@ -100,7 +418,7 @@ void TERMINAL_SCREEN::display_terminal(system_data &sdSysData, TERMINAL &Term)
 
       // --- Navigation/Editing Keys (CSI P ~) (Prioritized 3) ---
       // Home: ESC [ 1 ~
-      else if (ImGui::IsKeyPressed(ImGuiKey_Home, false))
+      else if (ImGui::IsKeyPressed(ImGuiKey_Home, false) && ImGui::GetIO().KeyShift == false)
       {
         command_to_send = "\x1B[1~";
       }
@@ -110,22 +428,22 @@ void TERMINAL_SCREEN::display_terminal(system_data &sdSysData, TERMINAL &Term)
         command_to_send = "\x1B[2~";
       }
       // End: ESC [ 4 ~
-      else if (ImGui::IsKeyPressed(ImGuiKey_End, false))
+      else if (ImGui::IsKeyPressed(ImGuiKey_End, false) && ImGui::GetIO().KeyShift == false)
       {
         command_to_send = "\x1B[4~";
       }
       // Page Up: ESC [ 5 ~
-      else if (ImGui::IsKeyPressed(ImGuiKey_PageUp, false))
+      else if (ImGui::IsKeyPressed(ImGuiKey_PageUp, true) && ImGui::GetIO().KeyShift == false)
       {
         command_to_send = "\x1B[5~";
       }
       // Page Down: ESC [ 6 ~
-      else if (ImGui::IsKeyPressed(ImGuiKey_PageDown, false))
+      else if (ImGui::IsKeyPressed(ImGuiKey_PageDown, true) && ImGui::GetIO().KeyShift == false)
       {
         command_to_send = "\x1B[6~";
       }
       // Tab Key
-      else if (ImGui::IsKeyPressed(ImGuiKey_Tab, false))
+      else if (ImGui::IsKeyPressed(ImGuiKey_Tab, true))
       {
         command_to_send = "\x09";
       }
@@ -136,7 +454,7 @@ void TERMINAL_SCREEN::display_terminal(system_data &sdSysData, TERMINAL &Term)
         // Loop over all possible named keys
         for (int i = ImGuiKey_A; i <= ImGuiKey_Z; i++)
         {
-          if (ImGui::IsKeyPressed((ImGuiKey)i, false))
+          if (ImGui::IsKeyPressed((ImGuiKey)i, true))
           {
             // Calculate the corresponding ASCII control code:
             // ASCII_Key_Value - ASCII_A + 1
@@ -166,6 +484,34 @@ void TERMINAL_SCREEN::display_terminal(system_data &sdSysData, TERMINAL &Term)
         }
       }
 
+      // Alt with a letter or a digit: ESC and the character (bash's Alt+B, Alt+F, Alt+.).  Held Alt gives no typed character, so it is
+      //  made from the key.  Only the left Alt: the right one is AltGr on many keyboards.
+      if (command_to_send.empty() && ImGui::IsKeyDown(ImGuiKey_LeftAlt) && ImGui::GetIO().KeyCtrl == false)
+      {
+        for (int i = ImGuiKey_A; i <= ImGuiKey_Z && command_to_send.empty(); i++)
+        {
+          if (ImGui::IsKeyPressed((ImGuiKey)i, true))
+          {
+            command_to_send = std::string("\x1B") + (char)((ImGui::GetIO().KeyShift ? 'A' : 'a') + (i - ImGuiKey_A));
+          }
+        }
+        for (int i = ImGuiKey_0; i <= ImGuiKey_9 && command_to_send.empty(); i++)
+        {
+          if (ImGui::IsKeyPressed((ImGuiKey)i, true))
+          {
+            command_to_send = std::string("\x1B") + (char)('0' + (i - ImGuiKey_0));
+          }
+        }
+        if (command_to_send.empty() && ImGui::IsKeyPressed(ImGuiKey_Period, true))
+        {
+          command_to_send = "\x1B.";
+        }
+      }
+      else
+      {
+        command_to_send = terminal_modified_key(command_to_send, ImGui::GetIO().KeyShift, ImGui::GetIO().KeyAlt, ImGui::GetIO().KeyCtrl);
+      }
+
       // --- Send Command ---
       if (!command_to_send.empty())
       {
@@ -178,15 +524,16 @@ void TERMINAL_SCREEN::display_terminal(system_data &sdSysData, TERMINAL &Term)
       ImGuiIO& io = ImGui::GetIO();
       if (io.InputQueueCharacters.size() > 0)
       {
-        // Lock the terminal's mutex before sending characters to ensure thread safety
-        // if the terminal state relies on input order.
-        std::lock_guard<std::mutex> lock(Term.get_mutex()); 
-
-        for (char c : io.InputQueueCharacters)
+        for (ImWchar c : io.InputQueueCharacters)
         {
-          // Send the exact character that ImGui resolved from the keyboard state
-          std::string char_to_send(1, c);
-          Term.send_command(char_to_send);
+          // Send the exact character that ImGui resolved from the keyboard state, as UTF-8.  (It was cut to one byte before, which
+          //  broke anything typed that is not plain ASCII.)
+          std::string char_to_send;
+          terminal_append_utf8(char_to_send, (char32_t)c);
+          if (char_to_send.empty() == false)
+          {
+            Term.send_command(char_to_send);
+          }
         }
 
         // Clear the queue for the next frame
@@ -204,21 +551,42 @@ void TERMINAL_SCREEN::display_terminal(system_data &sdSysData, TERMINAL &Term)
       CURSOR_ON = !CURSOR_ON;
     }
 
+    // The grid follows the window: as many whole cells as fit.  Measured here, before the screen is locked, because the
+    //  terminal takes its own lock to resize.
+    {
+      ImGui::PushFont(sdSysData.PANEL_CONTROL.FONT_CONSOLE);
+#if IMGUI_VERSION_NUM >= 19200
+      const float measured_height = ImGui::GetFontSize();
+#else
+      const float measured_height = ImGui::GetFont()->FontSize;
+#endif
+      // (A whole line is measured and divided: CalcTextSize rounds up to a whole pixel.  See below.)
+      const float measured_width = ImGui::CalcTextSize(std::string(100, 'M').c_str()).x / 100.0f;
+      ImGui::PopFont();
+
+      Term.set_cell_real_size(measured_width, measured_height);
+
+      if (AREA.x > measured_width && AREA.y > measured_height)
+      {
+        Term.resize((int)(AREA.y / measured_height), (int)(AREA.x / measured_width));
+      }
+    }
+
     // Draw Terminal Screen
     {
       // Use the public access method from the class (or BUF_MUTEX if you made it public)
-      std::lock_guard<std::mutex> lock(Term.BUF_MUTEX);
+      const std::unique_lock<std::mutex> lock = Term.lock_screen();
 
       {
         ImVec2 start_position = ImVec2(0.0f,0.0f);
-        ImVec2 position = start_position;
-        float font_height = ImGui::GetFont()->FontSize;
-
-        std::string line = "";
-        std::string line_reverse_map = "";
-        std::string line_reverse = "";
-
         ImGui::PushFont(sdSysData.PANEL_CONTROL.FONT_CONSOLE);
+
+        // The height of a row is the console font's.
+#if IMGUI_VERSION_NUM >= 19200
+        const float font_height = ImGui::GetFontSize();  // (ImFont::FontSize is gone from ImGui 1.92 on.)
+#else
+        const float font_height = ImGui::GetFont()->FontSize;
+#endif
 
         // Where the text starts on the screen, and how wide one character is.  The ReGIS
         //  drawing covers this area.
@@ -229,60 +597,74 @@ void TERMINAL_SCREEN::display_terminal(system_data &sdSysData, TERMINAL &Term)
         //  the rounding is lost in it.  Otherwise the graphics are wider than the text.)
         const float cell_width = ImGui::CalcTextSize(std::string(100, 'M').c_str()).x / 100.0f;
 
-        // Tell the terminal how big a cell is, so it can tell programs how big its ReGIS
-        //  screen is.
-        Term.CELL_REAL_W = cell_width;
-        Term.CELL_REAL_H = font_height;
+        // (The terminal was told the size of a cell, and the grid was fitted to the window, above.)
+        const int term_rows = Term.rows();
+        const int term_cols = Term.cols();
 
-        // ReGIS vector graphics: a black screen with the shapes in white, drawn over the
-        //  text or under it.  (Draws nothing when there are no shapes.)
+        // Corpo mode: the theme color and white of this frame from COLOR_SELECT, and how far the change from normal has got.  The fade is
+        //  rasfled's own NEO_COLOR, going between black (0) and white (1): the red of it is the part.
+        {
+          COLOR_COMBOS &colors = sdSysData.PANEL_CONTROL.COLOR_SELECT;
+          const unsigned long time = sdSysData.PROGRAM_TIME.current_frame_time();
+          const float target = colors.void_color_v() ? 1.0f : 0.0f;
+          CORPO.BLEND = CORPO_FADE.color(time, ImColor(target, target, target, 1.0f)).Value.x;
+
+          // In corpo mode every color index but black holds the theme.  The index of the theme's own color is read (red for a red
+          //  theme), so that on the way in no other hue shows; a custom color has none, white is read.  The theme of the last corpo
+          //  frame is kept for the way out.
+          if (colors.void_color_v())
+          {
+            const int number = colors.void_colr();
+            ImColor theme = colors.neo_color_STANDARD((number >= RAS_WHITE && number <= RAS_PINK) ? number : RAS_WHITE);
+            theme.Value.w = 1.0f;                                     // (STANDARD is see-through; a terminal cell is not.)
+            CORPO.THEME = theme;
+          }
+          CORPO.WHITE = colors.neo_color_TEXT(RAS_WHITE);
+        }
+
+        // ReGIS vector graphics: the lines, drawn between the backgrounds and the letters.  (Draws nothing when there are no shapes.)
         auto draw_graphics = [&]()
         {
-          if (Term.PLOT.visible() > 0)
+          if (Term.PLOT.visible() > 0 && Term.view_offset() == 0)     // (the drawing belongs to the live screen)
           {
-            int surface_cell_w = 0;
-            int surface_cell_h = 0;
-            Term.plot_cell_size(surface_cell_w, surface_cell_h);
+            // The plane the program was told about (see TERMINAL::plane): its cells sit on the text cells from the top left.
+            int plane_cols = 0;
+            int plane_rows = 0;
+            int plane_cell_w = 0;
+            int plane_cell_h = 0;
+            Term.plane(plane_cols, plane_rows, plane_cell_w, plane_cell_h);
 
-            regis_draw(ImGui::GetWindowDrawList(), Term.PLOT, text_screen_position,
-                        ImVec2(cell_width * TERMINAL::COLS, font_height * TERMINAL::ROWS),
-                        (float)(TERMINAL::COLS * surface_cell_w), (float)(TERMINAL::ROWS * surface_cell_h));
+            // Only the part over the text grid is shown (the plane may be bigger than the window now).
+            ImDrawList *graphics_list = ImGui::GetWindowDrawList();
+            graphics_list->PushClipRect(text_screen_position,
+                                        ImVec2(text_screen_position.x + cell_width * term_cols, text_screen_position.y + font_height * term_rows), true);
+
+            regis_draw(graphics_list, Term.PLOT, text_screen_position,
+                        ImVec2(cell_width * plane_cols, font_height * plane_rows),
+                        (float)(plane_cols * plane_cell_w), (float)(plane_rows * plane_cell_h),
+                        true, false,   // the register colours; no black screen: the cells' backgrounds show
+                        CORPO.BLEND > 0.0f ? std::function<ImU32(ImU32)>([&](ImU32 Color) { return corpo_color(Color, CORPO); }) : nullptr);
+
+            graphics_list->PopClipRect();
           }
         };
 
-        if (GRAPHICS_ON_TOP == false)
+        // Backgrounds, then the graphics, then the letters.
+        draw_rows(sdSysData, Term, text_screen_position, cell_width, font_height, term_rows, term_cols,
+                  draw_graphics);
+
+        // Looking back: say so, and how far, at the top right.
+        if (Term.view_offset() > 0)
         {
-          draw_graphics();    // First, so that the text is drawn over it.
-        }
-
-        for (int row = 0; row < TERMINAL::ROWS; row++)
-        {
-          Term.get_line_text(row, CURSOR_ON, line, line_reverse, line_reverse_map);
-
-          // Text
-          ImGui::SetCursorPos(position);
-          ImGui::TextUnformatted(line.c_str());
-
-          // Reverse Map
-          ImGui::SetCursorPos(position);
-          ImGui::TextUnformatted(line_reverse_map.c_str());
-
-          // Reverse Text
-          ImGui::SetCursorPos(position);
-          ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(0, 0, 0, 255));
-          ImGui::TextUnformatted(line_reverse.c_str());
-          ImGui::PopStyleColor();
-
-          // Addvance to next line
-          position.y += font_height;
+          const std::string note = " scrollback " + std::to_string(Term.view_offset()) + "/" + std::to_string(Term.scrollback_lines()) + "  Shift+End: live ";
+          const ImVec2 note_size = ImGui::CalcTextSize(note.c_str());
+          const ImVec2 note_position = ImVec2(text_screen_position.x + cell_width * term_cols - note_size.x, text_screen_position.y);
+          ImDrawList *note_list = ImGui::GetWindowDrawList();
+          note_list->AddRectFilled(note_position, ImVec2(note_position.x + note_size.x, note_position.y + note_size.y), IM_COL32(255, 255, 255, 255));
+          note_list->AddText(note_position, IM_COL32(0, 0, 0, 255), note.c_str());
         }
 
         ImGui::PopFont();
-
-        if (GRAPHICS_ON_TOP)
-        {
-          draw_graphics();    // After the text: it covers it.
-        }
       }
     }
     //ImGui::EndChild();
@@ -400,22 +782,19 @@ void TERMINAL_SCREEN::display(system_data &sdSysData)
           sdSysData.PANEL_CONTROL.PANELS.TERMINAL_SELECTED = sdSysData.TERMINAL_THREADS.size() - 1;
         }
       }
-
-      // ReGIS graphics over the text, or the text over the graphics.
-      ImGui::SameLine();
-      if (BC_GRAPHICS_ORDER.button_toggle_color(sdSysData, "Gfx\non top", "Text\non top",
-                                        GRAPHICS_ON_TOP,
-                                        RAS_RED, RAS_BLUE, sdSysData.SCREEN_DEFAULTS.SIZE_BUTTON_TAB))
-      {
-        GRAPHICS_ON_TOP = !GRAPHICS_ON_TOP;
-      }
     }
 
     terminal_draw_list->ChannelsSetCurrent(0);
 
+    AREA = ImVec2(working_area.z, working_area.w);
+
     if (sdSysData.TERMINAL_THREADS.size() > 0)
     {
-      display_terminal(sdSysData, *sdSysData.TERMINAL_THREADS[sdSysData.PANEL_CONTROL.PANELS.TERMINAL_SELECTED]);
+      // (Consoles whose shell ended are taken out of the list by main, so the number may point past the end.)
+      int &selected = sdSysData.PANEL_CONTROL.PANELS.TERMINAL_SELECTED;
+      selected = std::max(0, std::min(selected, (int)sdSysData.TERMINAL_THREADS.size() - 1));
+
+      display_terminal(sdSysData, *sdSysData.TERMINAL_THREADS[selected]);
     }
 
     terminal_draw_list->ChannelsMerge();

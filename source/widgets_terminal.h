@@ -21,11 +21,13 @@
 #include <thread>
 #include <vector>
 #include <filesystem> // For std::filesystem::exists
+#include <functional>
 
 // Rasfled Includes
 #include "system.h"
 #include "screen4_helper.h"
 #include "widgets.h"
+#include "cell_colors.h"
 
 // IMGui Includes
 #include "../../imgui/imgui.h"
@@ -48,16 +50,31 @@ class TERMINAL_SCREEN
   bool SHOW_BUTTONS = false;
   vector<BUTTON_TOGGLE_COLOR> BC_TERMINAL_SELECT_BUTTONS;
 
-  // When the console shows ReGIS graphics: true, the graphics are drawn over the text
-  //  (the text under them is hidden); false, the text is drawn over the graphics, so the
-  //  cards and names of a program can be read.  A button next to the tab buttons
-  //  switches it.
-  bool GRAPHICS_ON_TOP = false;
-  BUTTON_TOGGLE_COLOR BC_GRAPHICS_ORDER;
+  // The room the terminal has, set by display() for display_terminal().
+  ImVec2 AREA = ImVec2(0.0f, 0.0f);
+
+
+  // Corpo mode: the colors of this frame, and the fade into and out of it (see corpo_colors.h).
+  CORPO_PALETTE CORPO;
+  NEO_COLOR CORPO_FADE;
+
+  // Scratch space for drawing a row, kept between frames.
+  std::vector<std::vector<TERMINAL_CELL>> ALL_CELLS;
+  std::vector<std::vector<CELL_STYLE>> ALL_STYLES;
+  std::string RUN_TEXT;
+
+  // Draw the rows of the screen with the draw list: backgrounds, then letters in runs of one style, then the cursor.
+  //  Call with the terminal's BUF_MUTEX held and the console font pushed.
+  void draw_rows(system_data &sdSysData, TERMINAL &Term, ImVec2 Origin, float Cell_W, float Cell_H, int Rows, int Cols,
+                 const std::function<void()> &Between_Backgrounds_And_Letters);
 
   void display_terminal(system_data &sdSysData, TERMINAL &Term);
 
   public:  
+
+  // The rest of the console's fonts: half-width katakana merged into FONT_CONSOLE, and its bold, italic and bold italic.  Call right
+  //  after FONT_CONSOLE (and what is merged into it) has been added, Size being its size.  A font that is not installed is left out.
+  static void load_fonts(system_data &sdSysData, float Size);
 
   // Draw all changes to Panel.
   void display(system_data &sdSysData);

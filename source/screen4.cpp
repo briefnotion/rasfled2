@@ -424,6 +424,9 @@ int SCREEN4::create(system_data &sdSysData)
         // No need to do anything else; the terminal will just show boxes/blanks 
         // for Braille, but the app won't crash.
       }
+
+      // Bold, italic and katakana for the console.
+      TERMINAL_SCREEN::load_fonts(sdSysData, 18.0f * DEF_SCREEN_SIZE_Y_MULTIPLIER);
     }
 
     // Start the Dear ImGui frame

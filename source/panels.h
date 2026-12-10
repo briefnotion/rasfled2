@@ -158,6 +158,10 @@ class SCREEN4_PANEL_CONTROL
   ImFont* FONT_28;
   ImFont* FONT_100;
   ImFont* FONT_CONSOLE;
+  // The console font in bold, italic and both.  nullptr (not loaded): the console draws with FONT_CONSOLE.
+  ImFont* FONT_CONSOLE_BOLD = nullptr;
+  ImFont* FONT_CONSOLE_ITALIC = nullptr;
+  ImFont* FONT_CONSOLE_BOLD_ITALIC = nullptr;
 
   // Colors
   COLOR_COMBOS    COLOR_SELECT;     // All Working Colors

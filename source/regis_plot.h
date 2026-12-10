@@ -68,6 +68,7 @@ struct REGIS_SHAPE
                                     // true:  the area inside the points.
   bool ERASED = false;              // Drawn in erase mode and matched nothing: draw in black.
   bool ALIVE  = true;               // false: taken away, waiting to be cleaned out of the list.
+  int REGISTER = -1;                // The colour register it was drawn in (0 to 15); -1: none chosen, the default (white).
   uint64_t HASH = 0;
 };
 
@@ -95,6 +96,10 @@ class REGIS_PLOT
 
   void reset();
   // Everything back to how it started (a terminal reset).
+
+  // The colour map: sixteen registers, as 0xRRGGBB.  (A program sets them with S(M..) and draws in one with W(I..).  They are kept
+  //  when the drawing is cleared, and set back to a VT340's when the terminal is reset.)
+  uint32_t map_color(int Register) const { return MAP[(size_t)(Register & 15)]; }
 
   const std::vector<REGIS_SHAPE> &shapes() const { return SHAPES; }
   // In the order they were drawn.  Skip the ones that are not ALIVE.  A shape that is ERASED
@@ -156,6 +161,37 @@ class REGIS_PLOT
   long POS_X = 0;
   long POS_Y = 0;
   bool ERASE_MODE = false;
+  int WRITE_REG = -1;                       // W(I..): the register that is drawn in; -1 until a program chooses one.
+  uint32_t MAP[16] = {0x000000, 0x333399, 0xCC2121, 0x33CC33, 0xCC33CC, 0x33CCCC, 0xCCCC33, 0xCCCCCC,
+                      0x424242, 0x545499, 0x994242, 0x549954, 0x995499, 0x549999, 0x999954, 0xFFFFFF};   // a VT340's
+
+  static void default_map(uint32_t *Map)
+  {
+    static const uint32_t vt340[16] = {0x000000, 0x333399, 0xCC2121, 0x33CC33, 0xCC33CC, 0x33CCCC, 0xCCCC33, 0xCCCCCC,
+                                       0x424242, 0x545499, 0x994242, 0x549954, 0x995499, 0x549999, 0x999954, 0xFFFFFF};
+    for (int i = 0; i < 16; i++)
+    {
+      Map[i] = vt340[i];
+    }
+  }
+
+  // A colour as hue, lightness and saturation the DEC way (hue 0 to 359 puts blue at 0, red at 120, green at 240; the others 0 to 100).
+  static uint32_t dec_hls(int H, int L, int S)
+  {
+    const double hh = std::fmod((double)H + 240.0, 360.0) / 360.0;
+    const double ll = std::min(std::max(L, 0), 100) / 100.0;
+    const double ss = std::min(std::max(S, 0), 100) / 100.0;
+    const double q = ll < 0.5 ? ll * (1 + ss) : ll + ss - ll * ss;
+    const double pp = 2 * ll - q;
+    auto channel = [&](double T) -> uint32_t
+    {
+      if (T < 0) T += 1;
+      if (T > 1) T -= 1;
+      const double v = T < 1.0 / 6 ? pp + (q - pp) * 6 * T : T < 0.5 ? q : T < 2.0 / 3 ? pp + (q - pp) * (2.0 / 3 - T) * 6 : pp;
+      return (uint32_t)std::lround(std::min(std::max(v, 0.0), 1.0) * 255);
+    };
+    return (channel(hh + 1.0 / 3) << 16) | (channel(hh) << 8) | channel(hh - 1.0 / 3);
+  }
 
   // The coordinates of the program, S(A[x0,y0][x1,y1]).  A ReGIS screen is 800 by 480.
   long WIN_X0 = 0;
@@ -437,6 +473,7 @@ class REGIS_PLOT
     shape.POINTS = std::move(Points);
     shape.FILLED = Filled;
     shape.ERASED = ERASE_MODE;
+    shape.REGISTER = WRITE_REG;
     shape.HASH = hash;
     POINT_COUNT += shape.POINTS.size();
     SHAPES.push_back(std::move(shape));
@@ -998,10 +1035,40 @@ class REGIS_READER
       {
         PLOT.ERASE_MODE = true;
       }
+      else if (c == 'I')   // The colour: a register number, or a letter in brackets.
+      {
+        if (k < inner.size() && inner[k] == '(')
+        {
+          const size_t close = inner.find(')', k);
+          const char name = k + 1 < inner.size() ? upper(inner[k + 1]) : '\0';
+          const char *names = "DBRGMCYW";
+          const char *at = name ? std::strchr(names, name) : nullptr;
+          if (at != nullptr && *at != '\0')
+          {
+            PLOT.WRITE_REG = (int)(at - names);
+          }
+          k = close == std::string_view::npos ? inner.size() : close + 1;
+        }
+        else
+        {
+          int v = 0;
+          bool any = false;
+          while (k < inner.size() && inner[k] >= '0' && inner[k] <= '9')
+          {
+            v = std::min(1000, v * 10 + (inner[k] - '0'));
+            k++;
+            any = true;
+          }
+          if (any && v < 16)
+          {
+            PLOT.WRITE_REG = v;
+          }
+        }
+      }
       else if (c == ',' || c == ' ' || c == '\n' || c == '\r' || c == '\t')
       {
       }
-      else   // I (color), P (pattern), S, M, N and the like: one color, solid lines.
+      else   // P (pattern), S, M, N and the like: solid lines.
       {
         skip_value(inner, k);
       }
@@ -1105,7 +1172,91 @@ class REGIS_READER
         screen_size(inner, k);
         skip_value(inner, k);
       }
-      else   // M (the colour map), I, T, H...: not needed.
+      else if (c == 'M')   // The colour map: n(AH..L..S..)  n(R..G..B..)  n(letter), n being 0 to 15.
+      {
+        for (;;)
+        {
+          while (k < inner.size() && (inner[k] == ' ' || inner[k] == '\n' || inner[k] == '\r' || inner[k] == '\t' || inner[k] == ','))
+          {
+            k++;
+          }
+          int n = 0;
+          bool any_digit = false;
+          while (k < inner.size() && inner[k] >= '0' && inner[k] <= '9')
+          {
+            n = std::min(100000, n * 10 + (inner[k] - '0'));
+            k++;
+            any_digit = true;
+          }
+          if (any_digit == false)
+          {
+            break;
+          }
+          if (k >= inner.size() || inner[k] != '(')
+          {
+            continue;
+          }
+          const size_t close = inner.find(')', k);
+          const std::string_view spec = inner.substr(k + 1, (close == std::string_view::npos ? inner.size() : close) - k - 1);
+          k = close == std::string_view::npos ? inner.size() : close + 1;
+          if (n < 0 || n > 15)
+          {
+            continue;
+          }
+
+          int h = -1, l = -1, s = -1, r = -1, g = -1, b = -1;
+          char only = 0;
+          int letters = 0;
+          for (size_t m = 0; m < spec.size(); m++)
+          {
+            const char d = upper(spec[m]);
+            if (d < 'A' || d > 'Z')
+            {
+              continue;
+            }
+            letters++;
+            only = d;
+            size_t e = m + 1;
+            int v = 0;
+            bool any = false;
+            while (e < spec.size() && spec[e] >= '0' && spec[e] <= '9')
+            {
+              v = std::min(1000, v * 10 + (spec[e] - '0'));
+              e++;
+              any = true;
+            }
+            if (any == false)
+            {
+              continue;
+            }
+            if (d == 'H') h = v; else if (d == 'L') l = v; else if (d == 'S') s = v;
+            else if (d == 'R') r = v; else if (d == 'G') g = v; else if (d == 'B') b = v;
+            m = e - 1;
+          }
+
+          if (h >= 0 || l >= 0 || s >= 0)
+          {
+            PLOT.MAP[n] = REGIS_PLOT::dec_hls(std::max(h, 0), std::max(l, 0), std::max(s, 0));
+          }
+          else if (r >= 0 || g >= 0 || b >= 0)
+          {
+            auto pct = [](int V) -> uint32_t { return (uint32_t)(std::min(std::max(V, 0), 100) * 255 / 100); };
+            PLOT.MAP[n] = (pct(r) << 16) | (pct(g) << 8) | pct(b);
+          }
+          else if (letters == 1)    // One letter: a colour of the first eight.
+          {
+            const char *names = "DBRGMCYW";
+            const char *at = std::strchr(names, only);
+            if (at != nullptr && *at != '\0')
+            {
+              uint32_t fresh[16];
+              REGIS_PLOT::default_map(fresh);
+              PLOT.MAP[n] = fresh[at - names];
+            }
+          }
+        }
+      }
+      else   // I, T, H...: not needed.
       {
         skip_value(inner, k);
       }
@@ -1122,6 +1273,7 @@ inline void REGIS_PLOT::decode(std::string_view Data, int Mode)
     POS_X = 0;
     POS_Y = 0;
     ERASE_MODE = false;
+    WRITE_REG = -1;
   }
   REGIS_READER(Data, *this).run();
 }
@@ -1145,6 +1297,8 @@ inline void REGIS_PLOT::reset()
   POS_X = 0;
   POS_Y = 0;
   ERASE_MODE = false;
+  WRITE_REG = -1;
+  default_map(MAP);
   WIN_X0 = 0;
   WIN_Y0 = 0;
   WIN_X1 = 799;

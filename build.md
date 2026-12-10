@@ -124,10 +124,13 @@ Restart with:
 The `definitions.h` file will contain most of the setting that need to be made for your build.  Most things can be left as is, but for live build, `TEST` vars should be false, and anything with a `COMMS_AUTOSTART_...` should be set to false if system isn't available, or true if it is.
 
 ## Instal fonts
+`fonts-noto-core` gives the console its symbols and `fonts-noto-cjk` its half-width katakana.  
+Installing imterm (https://github.com/briefnotion/imterm, `build/install`) installs both.  By hand:
 ```
 sudo apt update
-sudo apt install fonts-noto-core
+sudo apt install fonts-dejavu-core fonts-dejavu-extra fonts-noto-core fonts-noto-cjk
 ```
+rasfled runs without the Noto ones; those characters show as boxes or question marks.
 
 ## Create Directory Structure
 Ensure directory names are correct in definitions.h  

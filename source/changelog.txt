@@ -1,3 +1,27 @@
+2.403_261210
+  - Console: replaced with the terminal from imterm.  The parser and
+      screen are vtmux's (source/vtmux); the tabs, ReGIS graphics,
+      colors and corpo mode are rasfled's.
+  - Programs get colors, bold, italic and underline.  TERM is
+      xterm-256color.  The grid fills the space it has (it was
+      always 87x26).  Scrollback: Shift+PageUp / PageDown / Home /
+      End, or the mouse wheel.  The "Gfx on top" button is gone.
+  - Fonts: bold, italic and half-width katakana.  They need
+      fonts-dejavu-extra and fonts-noto-cjk (see build.md).  The bold
+      and italic sets are kept small so the font texture still fits
+      a Pi 3 (2048x2048).
+  - Fixed: a flood of output could hold up a frame, and the LEDs with
+      it, for hundreds of ms; a program that does not read what is
+      typed could freeze rasfled; Ctrl+C did nothing if rasfled was
+      started in the background; a held Delete repeated Ctrl+D; a
+      console stayed open after its shell exited when something it
+      started was still running.
+  - Tested only here, not on the Pi: builds with the strict flags
+      under GCC 15 and 12; the whole program run on a virtual screen
+      with scripted typing, also with AddressSanitizer; the new files
+      compile for 32-bit ARM.  See console_swap.md for what to check
+      on the Pi.
+
 2.402_261209
   - Shutdown and reboot: the system now waits 30 seconds after
       the program has finished before it powers off or reboots.

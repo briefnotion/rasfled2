@@ -21,6 +21,8 @@
 #include <algorithm>
 #include <vector>
 
+#include <functional>
+
 #include "../../imgui/imgui.h"
 
 #include "regis_plot.h"
@@ -168,8 +170,13 @@ inline void regis_fill_concave(ImDrawList *Draw_List, const std::vector<ImVec2> 
 //  the drawing is exactly on cell (column, row) of the text.
 inline void regis_draw(ImDrawList *Draw_List, const REGIS_PLOT &Plot,
                         ImVec2 Area_Position, ImVec2 Area_Size,
-                        float Surface_Width, float Surface_Height)
+                        float Surface_Width, float Surface_Height,
+                        bool Use_Colors = false, bool Fill_Screen = true,
+                        const std::function<ImU32(ImU32)> &Remap = nullptr)
 {
+  // Use_Colors: shapes are drawn in the colour register they were drawn in (the map the program set), not all in white.
+  // Fill_Screen: the area is first filled black, as a ReGIS screen is, hiding what is under it.  Without it only the lines are drawn,
+  //  over what is there (a cell's background color shows through).
   if (Draw_List == nullptr || Plot.visible() == 0 ||
       Area_Size.x <= 0.0f || Area_Size.y <= 0.0f || Surface_Width <= 0.0f || Surface_Height <= 0.0f)
   {
@@ -193,7 +200,10 @@ inline void regis_draw(ImDrawList *Draw_List, const REGIS_PLOT &Plot,
   Draw_List->PushClipRect(Area_Position, ImVec2(Area_Position.x + Area_Size.x, Area_Position.y + Area_Size.y), true);
 
   // The black screen.
-  Draw_List->AddRectFilled(Area_Position, ImVec2(Area_Position.x + Area_Size.x, Area_Position.y + Area_Size.y), color_black);
+  if (Fill_Screen)
+  {
+    Draw_List->AddRectFilled(Area_Position, ImVec2(Area_Position.x + Area_Size.x, Area_Position.y + Area_Size.y), color_black);
+  }
 
   static std::vector<ImVec2> points;
   for (const REGIS_SHAPE &shape : Plot.shapes())
@@ -209,7 +219,22 @@ inline void regis_draw(ImDrawList *Draw_List, const REGIS_PLOT &Plot,
       points.push_back(ImVec2(origin.x + (float)point.X * size.x, origin.y + (float)point.Y * size.y));
     }
 
-    const ImU32 color = shape.ERASED ? color_black : color_white;
+    if (shape.ERASED && Fill_Screen == false)
+    {
+      continue;                 // Something erased that was never drawn, over a screen that is not filled: nothing to take away.
+    }
+
+    ImU32 color = shape.ERASED ? color_black : color_white;
+    if (Use_Colors && shape.ERASED == false && shape.REGISTER >= 0)
+    {
+      const uint32_t rgb = Plot.map_color(shape.REGISTER);
+      color = IM_COL32((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, 255);
+    }
+
+    if (Remap && shape.ERASED == false)
+    {
+      color = Remap(color);     // (corpo mode)
+    }
 
     if (shape.FILLED)
     {
