@@ -1,3 +1,24 @@
+2.405_261211
+  - Console: the tab buttons and "+" are gone.  Swipe left or right
+      to move between consoles, down for a new one, up to close the one
+      shown (OK or Cancel is asked first).  Alt+Left / Alt+Right move
+      between them too.  They slide, and open and close with a motion
+      as in vtmux.  exit closes a console without asking.
+  - Long press: a radial menu with Copy and Paste.  Hold, move onto
+      one, let go.
+  - Drag selects and copies; double tap a word, triple tap a line.
+      Middle button, Ctrl+Shift+V or Shift+Insert paste.
+  - Programs that ask for the mouse (htop, mc) get taps and drags;
+      Shift keeps the mouse for selecting.
+  - New files, all from imterm: animate.h, gesture.h, ok_cancel.h,
+      radial_menu.cpp and .h.  main.cpp now closes exited consoles
+      through the screen (SCREEN4::close_exited_terminals).
+  - A long paste is no longer cut short.
+  - Tested only here, not on the Pi: builds with the strict flags
+      under GCC 15 and 12; the whole program run on a virtual screen
+      and driven with a scripted mouse and keyboard.  Not tried by
+      touch.
+
 2.404_261210
   - Removed wiringPi and the rpi_ws281x headers.  The LED code
       writes to SPI itself and nothing called either one.  The

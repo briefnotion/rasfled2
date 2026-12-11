@@ -1,6 +1,7 @@
 # New console: how to put it on the Pi and check it
 
-The console is now imterm's (vtmux engine) inside rasfled's own screen, tabs, colors and corpo mode.
+The console is imterm's (vtmux engine) inside rasfled's own screen, colors and corpo mode.  From 2.405 it is worked by touch:
+swipes and a radial menu, no buttons.
 
 ## Before building
 Install the console's fonts, once.  Either run imterm's `build/install` (or `build/install --fonts`), or:
@@ -11,7 +12,7 @@ Install the console's fonts, once.  Either run imterm's `build/install` (or `bui
 rasfled starts without them; some characters then show as boxes or question marks.
 
 ## Build
-As usual (`build/m`).  `CMakeLists.txt` changed (three new files in `source/vtmux/`), so the first build reconfigures itself.
+As usual (`build/m`).  `CMakeLists.txt` changed (a new file, `source/radial_menu.cpp`), so the first build reconfigures itself.
 
 ## Check, about five minutes
 Stop at the first thing that is wrong.
@@ -25,15 +26,30 @@ Stop at the first thing that is wrong.
 | 5 | `ping localhost`, then Ctrl+C | It stops |
 | 6 | `seq 500`, then Shift+PageUp, Shift+End | Look back, then return |
 | 7 | `less /etc/services`, arrows, `q` | Pages, then the prompt comes back |
-| 8 | Tap the console, `+`, then `1` and `2` | A second console; switching works |
-| 9 | `exit` in console 2 | Its button goes away |
-| 10 | Switch corpo mode (tap the hidden button by the version number) | The console fades with the rest of the screen |
-| 11 | Start the car, or whatever brings up the sidebar | The console gets narrower and stays readable |
-| 12 | Run vtweather or vtshow | Pictures line up with the text |
-| 13 | Run `yes` in the console and watch the LEDs; then Ctrl+C | They animate smoothly throughout |
-| 14 | `' restart'` from the command line, then open `[]` | A working console |
+| 8 | Swipe down on the console, **OK** | The old one goes left, a new one comes from the top |
+| 9 | Swipe right, then left | Back to the first, then on to the second |
+| 10 | Swipe up, **Cancel**; swipe up again, **OK** | Nothing happens; then it goes up and off the top |
+| 11 | Drag across some words, then hold still half a second, move to **Paste**, let go | The words are typed at the prompt |
+| 12 | Double tap a path; run `htop` and tap a column heading, then F10 | The path is marked; htop sorts, then quits |
+| 13 | `exit` until none is left, then swipe down, **OK** | A hint on the empty screen; a new console |
+| 14 | Switch corpo mode (tap the hidden button by the version number) | The console fades with the rest of the screen |
+| 15 | Start the car, or whatever brings up the sidebar | The console gets narrower and stays readable |
+| 16 | Run vtweather or vtshow | Pictures line up with the text |
+| 17 | Run `yes` in the console and watch the LEDs; then Ctrl+C | They animate smoothly throughout |
+| 18 | `' restart'` from the command line, then open `[]` | A working console |
 
-## What changed that you will notice
+## What changed in 2.405
+- No tab buttons or `+`.  Swipe left or right between consoles, down for a new one, up to close one (asked first).  Nine at most.
+  The only console cannot be swiped closed.
+- A tap on the console no longer brings anything up.  Hold still half a second for the menu (Copy, Paste).
+- Drag selects and copies at once; double tap a word, triple tap a line.  Paste also with the middle button, `Ctrl+Shift+V`,
+  `Shift+Insert`.
+- Programs that ask for the mouse get it; `Shift` keeps it for selecting.
+- `Alt+Left` / `Alt+Right` move between consoles and no longer reach programs.
+- A quick flick is a swipe (a quarter second, 80 pixels or more); how it feels on the real screen is the thing to try.  The figures
+  are at the top of `source/gesture.h`.
+
+## What changed in 2.403
 - Programs get colors, bold, italic and underline.  `TERM` is `xterm-256color`.
 - The grid fills the space it has (it was always 87x26).
 - Scrollback: Shift+PageUp / PageDown / Home / End, or the mouse wheel.
@@ -47,11 +63,16 @@ Stop at the first thing that is wrong.
 - A program that does not read what you type can no longer freeze rasfled.
 
 ## Going back
-The new console is one commit, `2.403_261210`.  To take it out again, with that commit's hash from `git log`:
+The touch controls are one commit, `2.405_261211`; the new console itself is `2.403_261210`.  To take one out again, with that
+commit's hash from `git log` (take `2.405` out before `2.403`):
 
     git revert <hash>
 
 ## How it was tested (without the Pi or the car)
+2.405: built with the strict flags under GCC 15 and 12, and the whole program run on a virtual screen: swipes, OK and Cancel, the
+menu, closing every console and making new ones, nine at once, corpo mode.  The widget's own checks are imterm's (`tests/run.sh`).
+Not tried by touch.  The figures below are 2.403's.
+
 On x86 Linux, against ImGui 1.91.9b:
 
 - The whole of rasfled builds and links with `-Wall -Wextra -Werror` under GCC 15 and GCC 12 (also with `char` unsigned, as on ARM).

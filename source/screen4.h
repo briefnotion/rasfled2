@@ -245,6 +245,10 @@ class SCREEN4
 
   public:
 
+  // Take out the consoles whose shell has ended.  (From the main loop.)  The terminal screen does it, so one on the screen
+  //  goes off it with its animation.
+  void close_exited_terminals(system_data &sdSysData) { TERMINAL.close_exited(sdSysData); }
+
   int create(system_data &sdSysData);
   // Create Screen and set variables
   // Return 0 OK

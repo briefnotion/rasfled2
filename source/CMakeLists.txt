@@ -86,6 +86,7 @@ target_sources(rasfled PRIVATE
   widgets_alerts.cpp
   widgets_dot_dot_dot.cpp
   widgets_terminal.cpp
+  radial_menu.cpp
   widgets_camera.cpp
   sounds.cpp
   screen4.cpp

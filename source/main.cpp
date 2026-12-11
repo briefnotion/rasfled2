@@ -856,17 +856,7 @@ int loop_2(bool TTY_Only)
       // ---------------------------------------------------------------------------------------
       
       //  Check terminal thereads for closed terminals
-      for (int terminal_thread_pos = (int)sdSystem.TERMINAL_THREADS.size() -1; terminal_thread_pos >= 0; terminal_thread_pos--)
-      {
-        if (sdSystem.TERMINAL_THREADS[terminal_thread_pos]->SHELL_EXITED)
-        {
-          sdSystem.TERMINAL_THREADS.erase(sdSystem.TERMINAL_THREADS.begin() + terminal_thread_pos);
-          if (sdSystem.PANEL_CONTROL.PANELS.TERMINAL_SELECTED > (int)sdSystem.TERMINAL_THREADS.size() -1)
-          {
-            sdSystem.PANEL_CONTROL.PANELS.TERMINAL_SELECTED = (int)sdSystem.TERMINAL_THREADS.size()- 1;
-          }
-        }
-      }
+      cons_2.close_exited_terminals(sdSystem);
 
       // ---------------------------------------------------------------------------------------
 
