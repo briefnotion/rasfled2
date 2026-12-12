@@ -551,6 +551,9 @@ int loop_2(bool TTY_Only)
   // Set a few variables in sdSystem for the console display,
   sdSystem.init();
 
+  // The console's radial menu items are kept with the other settings.
+  cons_2.set_terminal_menu_file(sdSystem.FILE_NAMES.RADIAL_MENU_FILE);
+
   // -------------------------------------------------------------------------------------
   // Aditional DEBUG line that could only be set after the channels were created.
 

@@ -1,3 +1,29 @@
+2.406_261212
+  - Console radial menu: the items are now yours to arrange.  Long
+      press as before.  The last item in every ring is a +: Command
+      adds an item that types at the prompt (a name, an optional
+      change of directory first, the text, Enter or not, and whether
+      it has sub items), Internal adds Copy, Paste, Corpo or Theme,
+      and Edit lists everything, to change, move up or down, or
+      delete.  An item with sub items opens its own ring when you let
+      go on it, and the menu then takes taps.  The more items in a
+      ring, the bigger it is.
+  - The items are kept in radial_menu.json with the other settings,
+      written at once through a temporary file.  It starts as Copy
+      and Paste.  A file that cannot be read is left alone (kept as
+      .bad when the next change is saved).
+  - Corpo switches the corpo mode, as the hidden button by the
+      version number does.  Theme brings up the Running Color window,
+      the one SET RUNNING COLOR does.
+  - New files, from imterm: radial_config.cpp and .h, radial_editor.
+      cpp and .h.  radial_menu.cpp and .h grew.  main.cpp gives the
+      screen the file (SCREEN4::set_terminal_menu_file).
+  - Tested only here, not on the Pi: builds with the strict flags
+      under GCC 15 and 12; the whole program run on a virtual screen
+      and driven with a scripted mouse and keyboard, making items,
+      running them, Corpo and Theme, and the saved file read.  Not
+      tried by touch, and the forms need a keyboard.
+
 2.405_261211
   - Console: the tab buttons and "+" are gone.  Swipe left or right
       to move between consoles, down for a new one, up to close the one

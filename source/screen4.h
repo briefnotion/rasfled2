@@ -249,6 +249,9 @@ class SCREEN4
   //  goes off it with its animation.
   void close_exited_terminals(system_data &sdSysData) { TERMINAL.close_exited(sdSysData); }
 
+  // The file the console's radial menu items are kept in.
+  void set_terminal_menu_file(const std::string &Path) { TERMINAL.set_menu_file(Path); }
+
   int create(system_data &sdSysData);
   // Create Screen and set variables
   // Return 0 OK

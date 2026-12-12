@@ -87,6 +87,8 @@ target_sources(rasfled PRIVATE
   widgets_dot_dot_dot.cpp
   widgets_terminal.cpp
   radial_menu.cpp
+  radial_config.cpp
+  radial_editor.cpp
   widgets_camera.cpp
   sounds.cpp
   screen4.cpp

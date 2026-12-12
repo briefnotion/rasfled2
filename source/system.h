@@ -65,6 +65,7 @@ class FILES
   string ANIMATIONS_FILE = "";
   string CONFIGURATION_FILE = "";
   string RUNNING_STATE_FILE = "";
+  string RADIAL_MENU_FILE = "";
   string QR_CODE_FILE = "";
   string REFERENCE_CARD_FILE = "";
 

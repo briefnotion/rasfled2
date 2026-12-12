@@ -90,6 +90,9 @@ bool FILES::assign(CONSOLE_COMMUNICATION &cons)
     RUNNING_STATE_FILE = LOGS_SETTINGS_DIR + (string)DEF_RUNNING_STATE;
     cons.printw("  " + RUNNING_STATE_FILE);
 
+    RADIAL_MENU_FILE = LOGS_SETTINGS_DIR + (string)DEF_RADIAL_MENU;
+    cons.printw("  " + RADIAL_MENU_FILE);
+
     QR_CODE_FILE = LOGS_IMAGES_DIR + (string)DEF_QR_CODE;
     cons.printw("  " + QR_CODE_FILE);
 

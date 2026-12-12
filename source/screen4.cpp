@@ -427,6 +427,16 @@ int SCREEN4::create(system_data &sdSysData)
 
       // Bold, italic and katakana for the console.
       TERMINAL_SCREEN::load_fonts(sdSysData, 18.0f * DEF_SCREEN_SIZE_Y_MULTIPLIER);
+
+      // What the console's radial menu items Corpo and Theme do.  (Corpo switches the corpo mode, as the hidden button by the
+      //  version number does.  Theme brings up the Running Color window, the one SET RUNNING COLOR does.)  Where its items are kept
+      //  is set once the settings folder is known: set_terminal_menu_file.
+      system_data *system = &sdSysData;
+      TERMINAL.add_action("corpo", "Corpo", [system]()
+      {
+        system->PANEL_CONTROL.COLOR_SELECT.toggle_void_color(system->PROGRAM_TIME.current_frame_time());
+      });
+      TERMINAL.add_action("theme", "Theme", [this]() { DISPLAY_RUNNING_COLOR = true; });
     }
 
     // Start the Dear ImGui frame

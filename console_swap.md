@@ -38,6 +38,23 @@ Stop at the first thing that is wrong.
 | 17 | Run `yes` in the console and watch the LEDs; then Ctrl+C | They animate smoothly throughout |
 | 18 | `' restart'` from the command line, then open `[]` | A working console |
 
+## The radial menu (2.406)
+Hold still half a second and the menu comes up.  Its items are yours: the last in every ring is a **+**.
+
+| # | Do | Expect |
+|---|----|--------|
+| 1 | Long press, move onto **+**, let go; tap **Command** | A form: Name, Change directory first, Type this, Press Enter after, Has sub items.  The rest of the screen is darkened |
+| 2 | Type a name, Tab twice, `echo hi`, Tab to **OK** and Enter (or tap **OK**) | The item is in the ring; rasfled's own command line (CMD:) got none of what was typed |
+| 3 | Long press and drag onto it, let go | `echo hi` and its output at the prompt |
+| 4 | A new command with **Has sub items**; open it by letting go on it, then **+** on that ring | Its own ring, taps only; a tap in the middle goes back a ring |
+| 5 | **+**, **Internal**, **Corpo**, **OK**; then use it | Corpo mode switches |
+| 6 | Same with **Theme** | The Running Color window comes up |
+| 7 | **+**, **Edit**: Up, Down, Delete (twice), Edit, **Done** | The list changes as you go; nothing else is typed |
+| 8 | Look in `radial_menu.json` where the other settings are | The items, as JSON |
+
+An item that changes directory first types `cd <path>` and Enter; a path of `~` is the home of whoever rasfled runs as (under sudo,
+root's), so type the full path.  With nothing checked, an item types at the prompt where the console already is.
+
 ## What changed in 2.405
 - No tab buttons or `+`.  Swipe left or right between consoles, down for a new one, up to close one (asked first).  Nine at most.
   The only console cannot be swiped closed.

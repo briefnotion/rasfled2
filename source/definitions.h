@@ -21,7 +21,7 @@
 // DEFINITIONS
 // -------------------------------------------------------------------------------------
 
-#define Revision "2.405_261211"
+#define Revision "2.406_261212"
 #define  QACODE  "A565"
 
 // -------------------------------------------------------------------------------------
@@ -116,6 +116,7 @@
 #define DEF_ANIMATIONS_FILE               "animations.json"
 #define DEF_CONFIGURATION                 "configuration.json"
 #define DEF_RUNNING_STATE                 "runningstate.json"
+#define DEF_RADIAL_MENU                   "radial_menu.json"      // The console's radial menu items
 #define DEF_QR_CODE                       "qr_rasfled2_rev.png"
 #define DEF_REFERENCE_CARD                "refer_advert.png"
 
