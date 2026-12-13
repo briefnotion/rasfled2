@@ -55,6 +55,29 @@ Hold still half a second and the menu comes up.  Its items are yours: the last i
 An item that changes directory first types `cd <path>` and Enter; a path of `~` is the home of whoever rasfled runs as (under sudo,
 root's), so type the full path.  With nothing checked, an item types at the prompt where the console already is.
 
+## ImGui programs in the console (2.407): how to check it on the Pi
+A program built with imterm's small library (`imterm/imterm_remote/`) draws inside the console.  Build imterm's demo once on the Pi,
+with the same ImGui rasfled uses (the build needs `libglfw3-dev`; it takes about a minute and is quiet):
+
+    IMGUI_DIR=/path/to/rasfled's/imgui  ~/source/imterm/tools/build_demo.sh ~/demo
+
+`CMakeLists.txt` changed (`source/imgui_layer.cpp`), so the first build reconfigures itself.  Stop at the first thing that is wrong.
+
+| # | Do | Expect |
+|---|----|--------|
+| 1 | Start rasfled, open the `[]` tab, run `~/demo/imgui_demo` | A small window with buttons and sliders appears where the text was |
+| 2 | Tap **Press me**; drag the slider | The count goes up; the slider follows the finger |
+| 3 | Tap in the text box and type (needs a keyboard) | The letters appear (the keyboard goes to the program) |
+| 4 | Tick **animate** | A line wave moves smoothly; the LEDs keep animating |
+| 5 | Long press on it, move to **Leave app**, let go | The text is back (the demo still runs: Ctrl+C ends it) |
+| 6 | Run it again, then close it with Ctrl+C | The prompt is back |
+| 7 | Swipe left or right (with a second console open) while it shows | The console slides, as without an app |
+| 8 | Run `env -u IMTERM_IMGUI ~/demo/imgui_demo` | It opens its own window instead |
+| 9 | Run imweather | It draws in the console; touches work |
+
+A text-only program is unaffected.  If something goes wrong with a program that sends frames, the long press menu always has
+**Leave app**.  Delete now deletes the character under the cursor (2.403 to 2.406 sent Ctrl+D).
+
 ## What changed in 2.405
 - No tab buttons or `+`.  Swipe left or right between consoles, down for a new one, up to close one (asked first).  Nine at most.
   The only console cannot be swiped closed.

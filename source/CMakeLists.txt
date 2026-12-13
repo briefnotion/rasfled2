@@ -71,6 +71,7 @@ target_sources(rasfled PRIVATE
   automobile_handler.cpp
   interface.cpp
   terminal.cpp
+  imgui_layer.cpp
   vtmux/src/emulator.cpp
   vtmux/src/vtparser.cpp
   vtmux/src/width.cpp

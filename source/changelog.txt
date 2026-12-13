@@ -1,3 +1,31 @@
+2.407_261213
+  - Console: an ImGui program can draw inside it.  A program built
+      with imterm's small library (imterm_remote, MIT) sends what it
+      would draw down the console; the console draws it in place of
+      the text, and sends back the touches and keys.  When the program
+      ends, or is left (long press, then "Leave app"), the text is back.
+      Started in any other terminal the same program opens its own
+      window.  It also works from a shell opened over ssh in the
+      console.  A program that crashes cannot take rasfled down.
+  - The console tells such a program it is there (IMTERM_IMGUI=1 in
+      its environment, and an answer to its query over ssh).  A touch
+      is sent to the program as a mouse click; a swipe left or right,
+      or a long press, still belongs to the console.
+  - Delete now deletes the character under the cursor (it sent
+      Ctrl+D before), and repeats when held.
+  - New files, from imterm: imgui_layer.cpp and .h, imterm_wire.h,
+      platform.h, terminal_posix.inc, terminal_win.inc (not used here),
+      font_files.h.  terminal.cpp, terminal.h, widgets_terminal.cpp
+      and .h, radial_config.cpp and the vtmux parser and emulator
+      (source/vtmux/src, changes marked imterm:) are imterm's again.
+      screen4.cpp gives the screen the OpenGL texture calls an app's
+      pictures and font need (TERMINAL_SCREEN::set_layer_textures).
+  - Tested only here, not on the Pi: builds with the strict flags
+      under GCC 15 and 12 against ImGui 1.91.9b; the changed console
+      files compile for 32-bit ARM; the whole program run on a virtual
+      screen with imterm's demo app (buttons, slider, typing, its own
+      ImGui demo window, quitting with Ctrl+C), the long press menu
+      and Leave app.  Not tried by touch, nor with imweather.
 2.406_261212
   - Console radial menu: the items are now yours to arrange.  Long
       press as before.  The last item in every ring is a +: Command
