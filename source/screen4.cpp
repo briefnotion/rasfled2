@@ -13,6 +13,7 @@
 #define SCREEN4_CPP
 
 #include "screen4.h"
+#include "theme_build.h"
 
 // ---------------------------------------------------------------------------------------
 
@@ -261,6 +262,11 @@ void SCREEN4::set_screen_default_colors(system_data &sdSysData)
   style.Colors[ImGuiCol_NavHighlight] = standard;
 }
 
+void SCREEN4::share_theme(system_data &sdSysData)
+{
+  TERMINAL.set_theme(make_theme(sdSysData.PANEL_CONTROL.COLOR_SELECT, ImGui::GetStyle(), 18.0f * DEF_SCREEN_SIZE_Y_MULTIPLIER));
+}
+
 int SCREEN4::create(system_data &sdSysData)
 {
   if (sdSysData.TTY_ONLY == false)
@@ -336,6 +342,8 @@ int SCREEN4::create(system_data &sdSysData)
     style.ChildRounding = 8.0f;
 
     style.ScrollbarSize = 20.0f;
+
+    share_theme(sdSysData);
 
     // Setup Platform/Renderer backends
     ImGui_ImplGlfw_InitForOpenGL(window, true);
@@ -670,6 +678,7 @@ void SCREEN4::draw(system_data &sdSysData, ANIMATION_HANDLER &Animations)
     if (sdSysData.PANEL_CONTROL.COLOR_SELECT.neo_color_is_changing())
     {
       set_screen_default_colors(sdSysData);
+      share_theme(sdSysData);
     }
 
     // Handle Console Iputs

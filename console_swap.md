@@ -74,6 +74,11 @@ with the same ImGui rasfled uses (the build needs `libglfw3-dev`; it takes about
 | 7 | Swipe left or right (with a second console open) while it shows | The console slides, as without an app |
 | 8 | Run `env -u IMTERM_IMGUI ~/demo/imgui_demo` | It opens its own window instead |
 | 9 | Run imweather | It draws in the console; touches work |
+| 10 | Run `~/demo/imgui_demo` and look at its buttons and bars; then switch corpo mode (the hidden button by the version number) | The demo has rasfled's blue look, and fades to corpo colours with the rest of the screen |
+| 11 | Run `~/demo/imgui_demo --no-theme` in corpo mode | It keeps its own dark look in normal mode, and is shown in corpo colours while corpo mode is on |
+
+2.408 (the look handed down to the program): rows 10 and 11.  The theme is sent whenever rasfled's colours change, so the LEDs and the
+screen should run as smoothly during a fade as before; if a fade stutters while a program is showing, that is the thing to tell me.
 
 A text-only program is unaffected.  If something goes wrong with a program that sends frames, the long press menu always has
 **Leave app**.  Delete now deletes the character under the cursor (2.403 to 2.406 sent Ctrl+D).

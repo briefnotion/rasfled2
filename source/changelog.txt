@@ -1,3 +1,33 @@
+2.408_261214
+  - Console: ImGui programs that run in it now take its look.  The
+      style and colours rasfled sets for its own screen (the ones
+      SCREEN4::set_screen_default_colors makes, with the rounding and
+      scrollbar size from create) are handed down, through the
+      console, to the program, and again every time they change, so
+      the program fades and follows corpo mode with the rest of the
+      screen.  A program built with the new imterm_remote library
+      gets its ImGui style set from it, and the colours for its own
+      drawing by role (text, background, dim, standard, hovered,
+      active) of each of rasfled's colours.  Run in a plain terminal
+      it uses rasfled's normal colours.
+  - A program that knows nothing of this (built before, or one that
+      keeps its own style) is shown in corpo mode's colours while
+      corpo mode is on or fading, as the console's letters are.
+  - The same corpo arithmetic is in the theme for a program to use on
+      its own colours (imterm_theme.h: corpo_colour), so a map or a
+      gauge can fade with the screen while colours that mean something
+      stay as they are.
+  - New files, from imterm: imterm_theme.h (the format: also the
+      library's), theme_build.h.  widgets_terminal.cpp and .h,
+      imgui_layer.cpp and .h and imterm_wire.h are imterm's again.
+      screen4.cpp and .h: SCREEN4::share_theme, called where the
+      style is set in create and where it is set again while the
+      colours change.  Nothing else of rasfled's changed.
+  - Tested only here, not on the Pi: builds with the strict flags
+      under GCC 15 and 12 against ImGui 1.91.9b; the whole program
+      run on a virtual screen with imterm's demo app, in normal and
+      corpo mode, themed and not.  Not tried by touch, nor with
+      imweather.
 2.407_261213
   - Console: an ImGui program can draw inside it.  A program built
       with imterm's small library (imterm_remote, MIT) sends what it

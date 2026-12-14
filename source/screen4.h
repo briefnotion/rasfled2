@@ -243,6 +243,10 @@ class SCREEN4
 
   void set_screen_default_colors(system_data &sdSysData);
 
+  // Hand the style just set, and the colours, down to the ImGui apps that run in the console (imterm_theme.h).  After set_screen_default_colors,
+  //  and whenever it is called again because the colours are changing.
+  void share_theme(system_data &sdSysData);
+
   public:
 
   // Take out the consoles whose shell has ended.  (From the main loop.)  The terminal screen does it, so one on the screen
