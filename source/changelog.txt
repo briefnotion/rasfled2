@@ -1,3 +1,23 @@
+2.411_261215
+  - Console: Sixel pictures.  A program that draws pictures with
+      Sixel (img2sixel, chafa, and others) now shows them in the
+      console.  The pictures sit with the text: they scroll with it,
+      go into the scrollback, and a letter written over a piece of
+      a picture wipes that piece.  ReGIS drawing is unchanged.
+      Programs are told the real size of a cell (so they can fit a
+      picture), and a picture costs memory only while a cell on the
+      screen shows it.  Decoding a big picture no longer holds the
+      screen up: the screen is free while a picture is decoded.
+  - terminal.cpp, terminal.h, widgets_terminal.cpp,
+      widgets_terminal.h and vtmux/src/emulator.cpp, emulator.h
+      are imterm's again (imterm 1.2.0).  Sixel is always on here;
+      imterm can turn it off with --no-sixel, rasfled has no
+      start-up option for that yet.
+  - Tested only here, not on the Pi: imterm's tests (Sixel in the
+      engine, textures made and freed, the screen not held while a
+      4096 pixel wide picture is decoded); the whole program run on
+      a virtual screen showing pictures from img2sixel and chafa.
+
 2.410_261215
   - Console, long press menu: the ring is no longer drawn where the
       hand that holds the press covers it.  The default is a right
