@@ -1,3 +1,21 @@
+2.409_261215
+  - Fixed: after an ImGui program in the console ended, a change of
+      the colours (corpo mode, a new theme colour) or of the window
+      size still sent its message to the console, and with no
+      program reading it the message was printed at the prompt as a
+      stream of letters, until Enter was pressed.  Now nothing is
+      sent once the program has said bye, is gone, was left, or has
+      gone silent.  (Found by the user, in the car.)
+  - The look is sent to a program at most ten times a second while
+      the colours fade (it was every frame: a kilobyte each).  The
+      newest is always the one that goes.
+  - imgui_layer.cpp, imgui_layer.h and widgets_terminal.cpp are
+      imterm's again.
+  - Tested only here, not on the Pi: a test that fails on the old
+      code and passes on the new (a change of theme and of window
+      size after the program has gone, nothing at the prompt); the
+      whole program run on a virtual screen with a program quit in
+      the middle of a fade, and corpo switched after it.
 2.408_261214
   - Console: ImGui programs that run in it now take its look.  The
       style and colours rasfled sets for its own screen (the ones
