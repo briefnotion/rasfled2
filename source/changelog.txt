@@ -1,3 +1,17 @@
+2.410_261215
+  - Console, long press menu: the ring is no longer drawn where the
+      hand that holds the press covers it.  The default is a right
+      hand: the lower right quarter is left empty and the items
+      spread over the other three, deeper rings included.  (imterm
+      can also be left handed, both handed, or have no long press
+      menu; rasfled has no option for those yet.)
+  - radial_menu.cpp, radial_menu.h, widgets_terminal.cpp and
+      widgets_terminal.h are imterm's again (imterm 1.1.0).
+  - Tested only here, not on the Pi: imterm's tests for each hand
+      (every item can still be chosen, nothing in the hand's part);
+      the whole program run on a virtual screen with the menu opened
+      by a long press.
+
 2.409_261215
   - Fixed: after an ImGui program in the console ended, a change of
       the colours (corpo mode, a new theme colour) or of the window
