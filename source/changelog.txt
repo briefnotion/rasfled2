@@ -1,3 +1,13 @@
+2.412_261218
+  - widgets_terminal.cpp and widgets_terminal.h are imterm's again
+      (imterm 1.2.1).  They add a switch, set_panel_border(), that
+      imterm uses to draw its console without a border; rasfled
+      does not call it, so the console panel looks exactly as it
+      did.
+  - Tested only here, not on the Pi: imterm's tests; the whole
+      program run on a virtual screen with the console panel's
+      border still drawn.
+
 2.411_261215
   - Console: Sixel pictures.  A program that draws pictures with
       Sixel (img2sixel, chafa, and others) now shows them in the
